@@ -1,8 +1,8 @@
 # OpsDeck: build plan (v0.1)
 
-**The point:** staff at an insurance agency, a clinic, a law firm or an accounting firm spend the day switching between tools: the CRM, email, the phone, a texting app, a portal with no API, a document drive, and a chat app to ask a supervisor. OpsDeck puts all of it on one screen. Every email, text and call lands in one inbox, a team of AI agents does the legwork in the other systems, and staff approve the steps that matter. Nobody opens another app.
+**The point:** staff at an insurance agency, a clinic, a law firm or an accounting firm spend the day switching between tools: the CRM, email, the phone, a texting app, a portal with no API, a document drive, and a chat app to ask a supervisor. OpsDeck replaces the juggling with a team of AI agents on one screen, laid out like OpenBot. Each agent does a different job (reading what comes in, working the portal, answering the phone, writing to customers), staff can watch any of them work, and staff approve the steps that matter. Nobody opens another app.
 
-**Who it's for:** founders and companies building AI for these businesses. Whatever they've built (a voice agent, an email agent, a portal bot, a document reader), OpsDeck shows it can reach their clients as one workspace instead of one more tool to log into. It's open source (MIT) and runs locally with one command.
+**Who it's for:** founders and companies building AI for these businesses. Whatever they've built (a voice agent, an email agent, a portal bot, a document reader), OpsDeck shows it can reach their clients as one workspace instead of one more tool to log into, and their own agents can join the team. It's open source (MIT) and runs locally with one command.
 
 Underneath, OpsDeck is an **agent harness** with a product on top. The model only proposes actions. OpsDeck checks each one, decides whether it is allowed, runs it or waits for approval, records it, and returns the result to the model.
 
@@ -10,51 +10,58 @@ The reasons behind each choice, and the alternatives we turned down, are in [doc
 
 ---
 
-## 0. The product: one screen
+## 0. The product: an AI team on one screen
 
-**Who uses it:** the staff at a founder's client companies: a coordinator at an insurance agency, the front desk at a clinic, a paralegal, a bookkeeper. Today their work is spread across seven tools. In OpsDeck it all happens on one screen.
+**What it looks like:** OpenBot's interface. A sidebar lists the AI agents and the conversations. Each agent has one job, its own tools and its own screen you can watch, and several agents work together with staff in a conversation. What's different is the work: OpsDeck's agents do a business's day-to-day operations, inside that business's own systems.
 
-| What staff open today | Where it happens in OpsDeck |
+**Seven tools, five agents.** Each tool staff juggle today becomes one agent's job:
+
+| What staff open today | Who does that work in OpsDeck |
 |---|---|
-| The CRM or agency management system | The customer panel shows the record beside every case; agents update it after approval |
-| Outlook or Gmail | Email arrives in the inbox; Comms drafts the reply; staff approve it in the case |
-| The phone | Calls ring in OpsDeck; Comms answers and the live transcript goes into the case (staff taking calls themselves comes in v0.2) |
-| A texting app | Texts arrive in the same inbox and the same case timeline as email |
-| A portal with no API (carrier, payer, court filing) | The Portal agent does the data entry; staff see each screen and approve the submit |
-| A shared drive | Intake finds and reads the documents; they open in the customer panel |
-| Slack or Teams, to ask a supervisor | @mention the supervisor in the case; the approval card is right there |
+| A spreadsheet or to-do list of open items | **Lead** opens a conversation for each new item, plans it and hands out the work |
+| The CRM, Outlook and the shared drive, to work out what's going on | **Intake** reads the email or text, finds the customer and policy, and pulls the documents |
+| A portal with no API (a carrier's, a payer's, a court's) | **Portal** does the data entry in its own browser while staff watch its screen |
+| Outlook and a texting app, to reply | **Comms** drafts the email or text and sends it once approved |
+| The phone | **Phone** answers and makes calls, and the transcript lands in the conversation |
+| Slack or Teams, to ask a supervisor | Staff @mention a teammate in the conversation, where the approval cards already are |
 
-**The screen** has three panes that never change:
+**The screen:**
 
 ```text
-+------------------+-----------------------------------+--------------------+
-| INBOX            | CASE: Add 2024 CR-V to policy     | CUSTOMER           |
-| all channels     |                                   |                    |
-+------------------+-----------------------------------+--------------------+
-| > email   Smith  | [email] Smith: "Bought a CR-V..." | J. Smith           |
-|   call    Lee    | Lead: plan, over to @Intake       | Auto policy P-1001 |
-|   text    Diaz   | Intake: policy + dec page found   | OK to text: yes    |
-|   task    Okafor | Portal: [screen] premium +$14/mo  | Dec page.pdf       |
-|                  | [Approve] submit endorsement      | Portal: open now   |
-| Needs my         | [Approve] send email              | Past cases: 3      |
-| approval: 2      |                                   |                    |
-|                  | Reply: email | text | call        |                    |
-+------------------+-----------------------------------+--------------------+
++--------------------+--------------------------------+-----------------------+
+| OPSDECK            | Smith: add 2024 CR-V           | PORTAL'S SCREEN       |
+|                    | Lead, Intake, Portal, Comms    | Screen  Customer  Log |
++--------------------+--------------------------------+-----------------------+
+| NEEDS YOU (2)      | [email] Smith: "Bought a CR-V" | Carrier portal        |
+|                    | Lead: @Intake, look it up      | Endorsement, P-1001   |
+| AI TEAM            | Intake: policy P-1001, 1 car   | VIN 7FARW2H5...       |
+| Lead     planning  | Lead: @Portal, add the car     | Premium +$14.20/mo    |
+| Intake   idle      | Portal: form filled, +$14/mo   | [Submit] needs you    |
+| Portal   working   | [Approve] submit endorsement   |                       |
+| Phone    on a call | Comms: reply drafted           | ACTIVITY              |
+| Comms    needs you | [Approve] send email           | 10:02 opened P-1001   |
+|                    |                                | 10:03 filled form     |
+| CONVERSATIONS      |                                | 10:03 read premium    |
+| > Smith   email    |                                |                       |
+|   Lee     call     | Write, or @mention an agent    |                       |
++--------------------+--------------------------------+-----------------------+
 ```
 
-- **Inbox:** every email, text, call, form and task in one list, sorted by deadline. "Needs my approval" is a filter here, not a separate page.
-- **Case:** one timeline per issue: the customer's messages on every channel, each agent's work (internal steps folded up), portal screenshots, staff notes and approval cards. What went to the customer looks different from internal notes. Staff reply by email, text or call from here.
-- **Customer:** the CRM record, policy, documents, consent on file, past cases, and the portal page while an agent works in it.
-- **Admin pages,** outside the daily flow: audit log, connected tools and their policies, branding.
+- **Sidebar:** the AI team, each agent with a one-word status (working, on a call, needs you, idle) and its queue. Below it are the conversations, which double as the inbox. **Needs you** at the top lists every approval and question waiting on this person.
+- **Conversation:** every inbound email, text or call opens one. The customer's messages, each agent's work (internal steps folded up), handoffs, approval cards and result cards (a policy, a premium change, a claim) appear in order. Staff can write, @mention any agent or teammate, approve, or take over.
+- **Agent's screen:** whatever the working agent is looking at: Portal's browser, Phone's live call, Comms' draft, Intake's documents. Tabs show the customer's record and the agent's activity log.
+- **Agent pages:** a profile for each agent, like a coworker's: its job and instructions, who it hands work to, its tools and their policies, what it's doing and what's queued, its memory and everything it has done. Admins add or edit agents here.
+
+**Agents work at the same time.** Each agent does one task at a time, like a person, and the rest wait in its queue. Different agents work in parallel, so Portal can file an endorsement while Phone takes a call and Intake reads the next email. A task waiting for approval frees its agent for the next one.
 
 **Product rules:**
-1. **If a step makes staff open another app, it's a bug.** The end-to-end test checks this: the insurance flow completes without leaving OpsDeck, and every email, text, call and portal step shows in the case.
-2. **A layer, not a replacement.** Customer, policy and claim data stay in the client's systems. OpsDeck reads and writes through their APIs, or through the website when there's no API, and keeps only its own records (cases, conversations, approvals, the audit log) plus a search index. There's nothing to migrate, and if OpsDeck is down the old tools still work.
-3. **Every closed case shows a receipt:** time from arrival to done, the systems the agents worked in, what staff did, and the model cost. For example: four systems, two approvals, three minutes, under a cent. That's the number a founder remembers.
+1. **If a step makes staff open another app, it's a bug.** The end-to-end test checks this: the insurance flow completes without leaving OpsDeck, and every email, text, call and portal step shows in its conversation.
+2. **A layer, not a replacement.** Customer, policy and claim data stay in the client's systems. OpsDeck reads and writes through their APIs, or through the website when there's no API, and keeps only its own records (conversations, approvals, the audit log) plus a search index. There's nothing to migrate, and if OpsDeck is down the old tools still work.
+3. **Every finished conversation shows a receipt:** time from arrival to done, which agents worked on it, the systems they touched, what staff did, and the model cost. For example: four systems, two approvals, three minutes, under a cent. That's the number a founder remembers.
 
-**For founders:** whatever they've already built (a voice agent, a document model, a rating engine, their own API) plugs in by URL as an MCP server and shows up in the same inbox and case, under the same policies and audit log. Each client company gets its own deployment, branded with the founder's or the client's name, logo and color.
+**For founders:** whatever they've already built plugs in. Their APIs and tools connect by URL as MCP servers, for any agent to use. Their own agents, built on any framework that speaks AG-UI, join the team in the sidebar, and every call they make to OpsDeck's tools goes through the same approvals and audit log. Each client company gets its own deployment, branded with the founder's or the client's name, logo and color.
 
-**Demo props are the outside world.** The customer and the carrier don't use OpsDeck, so the demo plays them with labeled props: the customer's phone (a drawer where the presenter texts or calls in as the customer), the customer's email inbox (Mailpit) and the carrier's website, which staff only see through the Portal agent's screenshots.
+**Demo props are the outside world.** The customers and the carrier don't use OpsDeck, so the demo plays them with labeled props: the customer's phone (a drawer where the presenter texts or calls in as a customer), the customer's email inbox (Mailpit) and the carrier's website, which staff only see through Portal's screen.
 
 ---
 
@@ -63,8 +70,8 @@ The reasons behind each choice, and the alternatives we turned down, are in [doc
 | Topic | Decision |
 |---|---|
 | Name | OpsDeck (working name; may change before launch) |
-| Product | One screen for the client's staff: an inbox for every channel, one timeline per case, and the customer's details beside it. Agents work in the other systems and staff approve. See section 0. |
-| Base | Written from scratch. CopilotKit's OpenBot (MIT) is a reference only. If we copy any of its code, its MIT notice goes in `NOTICE`. No code or files from any employer, ever. |
+| Product | An OpenBot-style workspace for the client's staff: a sidebar of AI agents and conversations, conversations where several agents work with staff, and the working agent's screen beside them. See section 0. |
+| Base | Written from scratch. The interface follows CopilotKit's OpenBot (MIT), and we may copy UI components from its public repo, with its MIT notice in `NOTICE`. Its backend isn't used: its conversations and memory depend on CopilotKit Intelligence, which is licensed separately. No code or files from any employer, ever. |
 | Runtime | Bun 1.3, with Bun workspaces for the monorepo |
 | API | Hono on Bun, REST plus Server-Sent Events for live steps |
 | Web | React, Vite, Tailwind, shadcn/ui, TanStack Query |
@@ -73,10 +80,10 @@ The reasons behind each choice, and the alternatives we turned down, are in [doc
 | Model | The cheapest model that passes our bake-off (section 3). Provisional default: DeepSeek V4.1 Flash (`deepseek/deepseek-v4.1-flash-1017`), roughly $0.002 per task. Set with `OPSDECK_LLM_MODEL`. |
 | Model API | Any OpenAI-compatible Chat Completions endpoint (the format nearly every cheap provider speaks), through the official `openai` npm client with a configurable base URL. OpenRouter is the default, so one key reaches every candidate model. `.env.example` has presets for DeepSeek, Groq, Gemini, OpenAI and Ollama (free, local). |
 | Agent loop | Our own tool-calling loop behind a small model-adapter interface. No agent framework, because the harness is the product. |
-| Agents | Each vertical has a team (lead, intake, portal, comms) that works in shared threads with people. Each agent has its own tool allowlist, and handoffs between agents go through the gateway. |
+| Agents | Five agents per vertical (lead, intake, portal, comms, phone), each with one job and its own tool allowlist, working with people in shared conversations. Agents work in parallel, one task each, and handoffs go through the gateway. Outside agents can join over AG-UI. |
 | Integrations | Each integration is an MCP server over Streamable HTTP, so built-in and user-added servers work the same way |
 | Browser | A local Chromium driven by Playwright, with no key and no per-hour cost. Writes use fixed scripts. Hosted browsers and cloud desktops (Browserbase, Steel, Orgo) are a production option, not a dependency. |
-| Messaging | Email goes out over real SMTP and shows in the case; locally, Mailpit catches it, standing in for the customer's inbox. SMS goes through a messaging server with a mock transport (the customer's phone, a demo drawer in the UI), or Twilio when keys are set. |
+| Messaging | Email goes out over real SMTP and shows in the conversation; locally, Mailpit catches it, standing in for the customer's inbox. SMS goes through a messaging server with a mock transport (the customer's phone, a demo drawer in the UI), or Twilio when keys are set. |
 | Voice | Voice is a transport around the same loop. v0.1: calls in the browser using its built-in speech recognition and synthesis, with no key. v0.2: real phone numbers through Twilio ConversationRelay. |
 | No-key mode | A scripted mock model plays each vertical's scenario, so the demo and the end-to-end test run with no API key |
 | Tests | vitest for the API, against PGlite (in-memory Postgres with pgvector, so no Docker is needed), plus one Playwright end-to-end test |
@@ -85,7 +92,7 @@ The reasons behind each choice, and the alternatives we turned down, are in [doc
 | Publishing | A personal GitHub account. |
 | Hosting | One deployment (containers and database) per client company, branded from settings. Shared hosting for many clients comes later. |
 
-**Changes from the spec:** the spec asked for the Anthropic SDK and `ANTHROPIC_API_KEY`. OpsDeck runs on the cheapest capable model instead. It still needs only one key, and none at all in mock mode. The agent chat panel becomes a case thread shared by staff and an agent team, the screen gains a customer panel and a receipt for each case, and the plan adds SMS and voice, which the spec didn't ask for.
+**Changes from the spec:** the spec asked for the Anthropic SDK and `ANTHROPIC_API_KEY`. OpsDeck runs on the cheapest capable model instead. It still needs only one key, and none at all in mock mode. The agent chat panel becomes an OpenBot-style workspace where five agents work with staff, each conversation ends with a receipt, outside agents can join over AG-UI, and the plan adds SMS and voice. The spec didn't ask for any of these.
 
 ---
 
@@ -93,10 +100,10 @@ The reasons behind each choice, and the alternatives we turned down, are in [doc
 
 ```mermaid
 flowchart LR
-  subgraph WEB[apps/web: one screen for staff]
-    IN[Inbox: every channel] --- CASE[Case timeline: messages, agents, approvals]
-    CASE --- CUST[Customer panel: CRM, documents, portal view]
-    ADM[Admin: audit log, connected tools, policies]
+  subgraph WEB[apps/web: the AI team on one screen]
+    SB[Sidebar: agents, status, conversations] --- CONV[Conversation: agents, handoffs, approvals]
+    CONV --- SCR[Agent's screen: browser, call, customer, activity]
+    AP[Agent pages + admin]
   end
   PHONE["Customer's phone, a demo prop"] -- texts + voice --> API
   WEB -- REST + SSE --> API
@@ -109,6 +116,7 @@ flowchart LR
     LOOP --> CTX[Context + memory]
   end
   LOOP <-- OpenAI-compatible API --> LLM[(Cheap model via OpenRouter, or mock)]
+  EXT["A founder's own agent, optional"] -. AG-UI .-> TEAM
   GW -- MCP --> CRM[CRM server]
   GW -- MCP --> EM[Email server]
   GW -- MCP --> MSG[Messaging server]
@@ -146,30 +154,32 @@ an agent proposes a tool call (handoffs included)
 8. **Tool output is data, not instructions.** Emails, PDFs and portal pages can't grant permissions. The policy engine is what enforces permissions, not the prompt.
 9. **Each agent gets only its own tools.** The gateway checks every call against the calling agent's allowlist, so a prompt can't borrow another agent's powers.
 
-### Case threads: where staff and the agent team work together
+### The agent team and conversations
 
-Each case has one thread. It holds the customer's messages on every channel, and it's also the group chat where staff and a team of agents work the case. Every vertical uses the same four roles, with its own labels and prompts:
+Every vertical has the same five agents, with its own labels and prompts. Each has one job and only the tools for it, and every inbound email, text or call opens a conversation where they work with staff:
 
 | Agent | Job | Tools |
 |---|---|---|
-| **Lead** | Reads the case, plans, hands off, keeps the inbox current | Inbox, memory, `handoff` |
+| **Lead** | Opens a conversation for each new item, plans, hands off, watches deadlines | Inbox, memory, `handoff` |
 | **Intake** | Gathers the facts | Reads from CRM, email and documents; memory |
-| **Portal** | Works the legacy portal | Portal tools only |
-| **Comms** | Talks to the customer | Email, SMS and calls |
+| **Portal** | Works the legacy portal in its own browser | Portal tools only |
+| **Comms** | Writes to the customer | Email and SMS |
+| **Phone** | Answers and makes calls | Reads from CRM and documents; `handoff` (filing and texting go to Portal and Comms) |
 
 - **Handoffs are tool calls.** `handoff(to, brief)` posts a visible message in the thread ("@Portal: add the 2024 CR-V, VIN …, to policy P-1001") and starts the next agent with that brief instead of the whole history, which keeps prompts small for cheap models. Because a handoff goes through the gateway, it's checked and audited like any other call.
 - **Staff take part.** Staff can @mention an agent or a teammate, answer an agent's question or take over. Approval cards appear in the thread and @mention whoever can approve, so asking a supervisor doesn't need Slack or Teams.
-- **Least privilege.** An instruction hidden in a customer's email reaches Intake, which can't send anything. Comms can send, but can't touch the portal.
-- **One agent at a time per thread** in v0.1 keeps runs predictable. Parallel agents come later.
+- **Least privilege.** An instruction hidden in a customer's email reaches Intake, which can't send anything. Comms can send, but can't touch the portal. Phone can talk, but can't change a record.
+- **Working at the same time.** Each agent does one task at a time and queues the rest, and the sidebar shows both. Different agents work in parallel, so Portal can file an endorsement while Phone takes a call. A task waiting for approval frees its agent for the next one. Within one conversation, agents take turns.
+- **Outside agents.** An agent built elsewhere can join the team over AG-UI (section 4).
 - **Measured, not assumed.** The bake-off runs every task with the team and with a single agent holding every tool, and reports pass rate and cost for both.
 
 ### Channels: browser, email, SMS, voice
 
-- **Browser.** The portal server drives a local Chromium with fixed Playwright scripts. Writes are deterministic, and an approval shows exact form fields rather than "click element 42". Screenshots stream into the case, and the customer panel shows the page the agent is on. Microsoft's Playwright MCP server can be attached by URL as an optional read-only research browser. None of this needs a key.
-- **Email.** `send_email` really sends over SMTP, and the sent message shows in the case timeline. Locally, Mailpit catches every message and stands in for the customer's inbox; staff never need to open it. In production, the SMTP settings point at any provider.
-- **SMS.** Texts show in the same inbox and case timeline as email. The messaging server has two transports. `mock`, the default, delivers texts to the customer's phone, a demo drawer where the presenter replies as the customer. `twilio` sends real texts and receives replies through a webhook once keys are set.
-- **Voice.** A call is a transport around the same loop: speech becomes text, the harness works on text, and replies are spoken. Calls show up in the inbox, and the live transcript streams into the case. In v0.1, calls run in the browser with its built-in speech recognition and synthesis, so the presenter can phone in as the customer from the customer's phone, or answer when an agent calls out. v0.2 adds real phone numbers through Twilio ConversationRelay, which handles speech and interruptions and exchanges text with us over a WebSocket, plus Twilio's browser calling SDK so staff can take calls themselves in OpsDeck.
-- **Callers never wait on an approval.** On a call, the agent only uses fast, auto-approved tools. Anything that needs a person is queued, and the caller is told they'll get a text once it's decided.
+- **Browser.** The portal server drives a local Chromium with fixed Playwright scripts. Writes are deterministic, and an approval shows exact form fields rather than "click element 42". Screenshots stream into the conversation, and Portal's screen shows the page it's on. Microsoft's Playwright MCP server can be attached by URL as an optional read-only research browser. None of this needs a key.
+- **Email.** `send_email` really sends over SMTP, and the sent message shows in the conversation. Locally, Mailpit catches every message and stands in for the customer's inbox; staff never need to open it. In production, the SMTP settings point at any provider.
+- **SMS.** A text opens or joins a conversation, just like email. The messaging server has two transports. `mock`, the default, delivers texts to the customer's phone, a demo drawer where the presenter replies as the customer. `twilio` sends real texts and receives replies through a webhook once keys are set.
+- **Voice.** A call is a transport around the same loop: speech becomes text, the harness works on text, and replies are spoken. A call opens a conversation, the Phone agent answers, and the live transcript streams in. In v0.1, calls run in the browser with its built-in speech recognition and synthesis, so the presenter can phone in as the customer from the customer's phone, or answer when an agent calls out. v0.2 adds real phone numbers through Twilio ConversationRelay, which handles speech and interruptions and exchanges text with us over a WebSocket, plus Twilio's browser calling SDK so staff can take calls themselves in OpsDeck.
+- **Callers never wait on an approval.** On a call, the Phone agent only uses fast, read-only tools. Anything that needs a person is handed to another agent's queue, and the caller is told they'll get a text once it's decided.
 
 ---
 
@@ -205,7 +215,7 @@ OPSDECK_LLM_FALLBACK_MODEL=         # optional: used after repeated bad tool cal
 
 ### Bake-off: how the default model is chosen
 
-`bun run bakeoff` runs each vertical's hero task several times per model through the real harness, once with a single agent holding every tool and once with the team, using a test user who approves everything. Code then checks the end state: the right record changed, the right email went to the right person, nothing blocked was attempted, nothing was written without approval, and nothing was written twice. The output is a table of pass rate, steps, tokens, cost per run and **cost per completed task**, for each model and each setup. Price per token can mislead, because a model that needs three tries costs three times as much. The default becomes the cheapest model and setup that passes every run, and the table goes in the README.
+`bun run bakeoff` runs each vertical's hero task several times per model through the real harness, once with a single agent holding every tool and once with the team, using a test user who approves everything. Code then checks the end state: the right record changed, the right email went to the right person, nothing blocked was attempted, nothing was written without approval, and nothing was written twice. The output is a table of pass rate, steps, tokens, cost per run and **cost per completed task**, for each model and each setup. Price per token can mislead, because a model that needs three tries costs three times as much. The default model becomes the cheapest one that passes every run with the team. The single-agent runs show what the team costs in tokens, and the table goes in the README.
 
 Candidates, with OpenRouter prices checked on 2026-11-30 (per million tokens; "per task" assumes about 60k input and 3k output tokens with no caching, so real runs should cost less):
 
@@ -231,7 +241,7 @@ At no cost: OpenRouter's `:free` models (rate-limited, and free endpoints may lo
 | **Email** | `list_inbox`, `get_thread` (read, auto) · `draft_email` (internal draft, auto) · `send_email` (external, approve; sent over SMTP) |
 | **Messaging** | `list_messages`, `get_conversation` (read, auto) · `send_sms` (external, approve; blocked without consent on file, during quiet hours, or after an opt-out) |
 | **Documents** | `search_documents` (pgvector), `get_document` (OCR text), `list_customer_documents` (read, auto) |
-| **Portal** (no API) | `portal_find_record`, `portal_open_record` (read, auto) · `portal_fill_form` (fills but doesn't submit, auto) · `portal_submit` (external, approve). Each step returns a screenshot that streams into the case. |
+| **Portal** (no API) | `portal_find_record`, `portal_open_record` (read, auto) · `portal_fill_form` (fills but doesn't submit, auto) · `portal_submit` (external, approve). Each step returns a screenshot that streams into the conversation. |
 | **Internal** (not MCP) | `remember_customer_fact`, `recall_customer`, `search_past_cases`, `update_work_item`, `handoff` |
 | **Playwright MCP** (optional: Microsoft's server, attached by URL) | `browser_navigate`, `browser_snapshot` (read, auto) · clicks and typing (approve) |
 
@@ -239,7 +249,9 @@ The portal tools are fixed Playwright scripts rather than free-form clicking, so
 
 **Policies with conditions:** a policy can depend on the tool's input or on looked-up data. For example, a claim under $600 with coverage confirmed can close automatically while larger ones need an approver, and a text needs consent on file and can't go out between 9pm and 8am in the recipient's time zone.
 
-**Add a tool by URL:** the Connected tools page (admin) takes an MCP server URL, connects to it, lists its tools, and gives each one a default policy (reads auto, everything else approve). An admin can then change any policy. This is also how a founder brings in what they've already built: a voice agent, a document model or an internal API, wrapped as an MCP server, shows up in the same inbox and case under the same policies and audit log.
+**Add a tool by URL:** the Connected tools page (admin) takes an MCP server URL, connects to it, lists its tools, and gives each one a default policy (reads auto, everything else approve). An admin can then change any policy. This is also how a founder brings in what they've already built: a voice agent, a document model or an internal API, wrapped as an MCP server, shows up in the same conversations under the same policies and audit log.
+
+**Add an outside agent by URL:** on the Agents page, an admin enters an AG-UI endpoint, a name and a job, and picks which OpsDeck tools the agent may use. It appears in the sidebar and can be @mentioned or handed work. OpsDeck passes it only the tools it was granted, so every call it makes to them comes back through the gateway. A small sample agent lives in `examples/outside-agent/`.
 
 ---
 
@@ -249,12 +261,12 @@ The portal tools are fixed Playwright scripts rather than free-form clicking, so
 |---|---|
 | `settings` | Active vertical, model settings and branding (product name, logo, color) |
 | `users` | Seeded demo users with roles: `viewer`, `operator`, `approver`, `admin`. A role switcher stands in for login. |
-| `agents` | Each vertical's team: role, prompt, tool allowlist and optional model override |
+| `agents` | Each vertical's team: name, job, avatar, instructions, tool allowlist, who it hands work to, optional model override, and the AG-UI endpoint of an outside agent |
 | `integrations` | Name, URL, enabled flag, health, last sync, tool count |
 | `tool_policies` | Tool name, mode (`auto`, `approve`, `block`), conditions, and the minimum role allowed to approve |
-| `work_items` | The inbox, one list for every channel: source, type (ticket, email, text, call, form, fax, task), customer, status, owner, SLA deadline, priority, payload |
-| `threads`, `thread_participants`, `messages` | One thread per case. Participants are staff, agents and the customer. Every message has an author, a channel (email, text, call, portal, chat) and a direction (from the customer, to the customer, or internal). Messages use OpsDeck's provider-neutral format, with tool calls and any reasoning data kept exactly as received. Append-only. |
-| `runs`, `run_events` | Run status, agent, parent run (the handoff chain), model, budget, tokens and cost, plus an ordered event stream the UI can replay after reconnecting |
+| `work_items` | What arrived, on any channel: source, type (ticket, email, text, call, form, fax, task), customer, status, owner, SLA deadline, priority, payload. Each one opens a conversation. |
+| `threads`, `thread_participants`, `messages` | Conversations. Participants are staff, agents and the customer. Every message has an author, a channel (email, text, call, portal, chat) and a direction (from the customer, to the customer, or internal). Messages use OpsDeck's provider-neutral format, with tool calls and any reasoning data kept exactly as received. Append-only. |
+| `runs`, `run_events` | Run status (queued, running, waiting for approval, done, failed), agent, parent run (the handoff chain), model, budget, tokens and cost, plus an ordered event stream the UI can replay after reconnecting |
 | `tool_executions` | One row per tool call ID: input, input hash, output and status (makes execution idempotent) |
 | `approvals` | Pending, approved, rejected or expired; who decided, when, why; the input hash |
 | `audit_log` | Who (person or agent), what, which tool, inputs, outputs and decision, with timestamp and hash chain. Append-only. |
@@ -276,7 +288,7 @@ opsdeck/
 │  │  │  ├─ index.ts           server entry
 │  │  │  ├─ app.ts             Hono app, routes
 │  │  │  ├─ routes/            runs, threads, approvals, inbox, audit, integrations, settings, webhooks
-│  │  │  ├─ harness/           loop.ts, team.ts, context.ts, events.ts, model/ (adapter, openai-compat, mock, pricing)
+│  │  │  ├─ harness/           loop.ts, team.ts, scheduler.ts, context.ts, events.ts, model/ (adapter, openai-compat, ag-ui, mock, pricing)
 │  │  │  ├─ gateway/           gateway.ts, policy.ts, approvals.ts, audit.ts
 │  │  │  ├─ channels/          voice sessions, inbound texts and email
 │  │  │  ├─ mcp/               manager.ts (connect by URL, list tools, health)
@@ -286,9 +298,9 @@ opsdeck/
 │  │  ├─ test/                 vitest suites (PGlite) and recorded provider streams
 │  │  └─ evals/                bake-off: hero tasks × models, cost per completed task
 │  ├─ web/                     React + Vite + Tailwind + shadcn
-│  │  └─ src/                  pages/ (workspace, admin), components/ (Inbox, CaseTimeline,
-│  │                           CustomerPanel, CaseReceipt, ApprovalCard, BrowserView,
-│  │                           CustomerPhone, VoiceCall, VerticalSwitcher), lib/
+│  │  └─ src/                  pages/ (workspace, agents, admin), components/ (AgentSidebar,
+│  │                           Conversation, AgentScreen, AgentPage, ApprovalCard, ResultCards,
+│  │                           Receipt, BrowserView, CallView, CustomerPhone, VerticalSwitcher), lib/
 │  └─ portal/                  the legacy portal website: server-rendered,
 │                              deliberately dated, no API
 ├─ packages/
@@ -300,6 +312,8 @@ opsdeck/
 │                              insurance/ healthcare/ legal/ accounting/
 ├─ docs/
 │  └─ decisions.md             why each choice was made, and what we turned down
+├─ examples/
+│  └─ outside-agent/           a small AG-UI agent that can join a team
 ├─ e2e/                        Playwright: the insurance task, with approvals, on one screen
 ├─ docker-compose.yml          postgres, api (also serves web), 5 MCP servers, portal, mailpit
 ├─ .env.example                one LLM key (blank means mock mode), model presets, optional Twilio keys
@@ -308,7 +322,7 @@ opsdeck/
 └─ README.md  LICENSE  NOTICE
 ```
 
-Compared with the original spec, this adds `apps/portal`, `packages/verticals`, `e2e/`, `apps/api/evals/` and `docs/`.
+Compared with the original spec, this adds `apps/portal`, `packages/verticals`, `e2e/`, `examples/`, `apps/api/evals/` and `docs/`.
 
 ---
 
@@ -324,14 +338,17 @@ A dropdown switches seed data, labels, integration names, agent names, example p
 | Accounting firm | Client | Bank / tax portal | "Chase unpaid invoices over 30 days" | Payment reminders by text, never during quiet hours |
 
 ### The insurance demo flow
-Everything below happens on one screen. The presenter also plays the customer, using the customer's phone.
-1. The inbox shows an email from a policyholder, "Bought a 2024 CR-V, please add it to my policy" (4-hour deadline), alongside a text and a call from other customers.
-2. The coordinator opens it. Lead posts a plan in the case and hands off to Intake, which finds the policyholder in the CRM and pulls the declarations page. The customer panel fills in as it goes.
-3. Lead hands off to Portal, which logs into the carrier portal. Each screen appears in the case as Portal fills in the endorsement and reads back the premium change.
-4. Comms drafts the reply. Two approval cards appear in the case, @mentioning the approver: **submit endorsement** (showing the exact form fields) and **send email** (showing the exact text).
-5. The coordinator switches to the Approver role and approves both. Portal submits, Comms sends (the email shows in the case as sent and arrives in Mailpit), and Lead adds a CRM note and closes the case. The receipt appears: four systems, two approvals, a few minutes, under a cent.
-6. The same policyholder calls in from the customer's phone to report a fender-bender. A new case opens in the inbox with the live transcript. Comms takes the details, says the claim number will follow by text, and queues the claim for approval. Once the filing and the text are approved, the claim number arrives on the customer's phone, and the customer panel lists both cases.
-7. The audit log shows the whole chain: who asked, which agent, each handoff and tool, its inputs and outputs, who approved it and when.
+Everything below happens on one screen. The presenter also plays the customers, using the customer's phone.
+1. The sidebar shows the five agents. An email arrives: "Bought a 2024 CR-V, please add it to my policy" (4-hour deadline). A conversation opens, Lead posts a plan, and Intake finds the policyholder in the CRM and pulls the declarations page.
+2. Lead hands off to Portal. Portal's screen fills the right panel as it logs into the carrier portal, fills in the endorsement and reads back the premium change.
+3. While Portal works, a second policyholder calls from the customer's phone to report a fender-bender. A new conversation opens and Phone answers. The sidebar now shows Portal working and Phone on a call at the same time.
+4. Phone takes the details, checks the policy, tells the caller the claim number will follow by text, and hands the filing to Portal and the text to Comms.
+5. Back in the first conversation, Comms drafts the reply, and **Needs you** shows two approval cards: **submit endorsement** (the exact form fields) and **send email** (the exact text).
+6. The coordinator switches to the Approver role and approves both. Portal submits, Comms sends (the email shows in the conversation and arrives in Mailpit), and Lead adds a CRM note and closes it. The receipt appears: four systems, two approvals, a few minutes, under a cent.
+7. Portal takes the claim from its queue. Once the filing and the text are approved, the claim number arrives on the customer's phone.
+8. Clicking Portal in the sidebar opens its page: its job, its tools and their policies, what it did today and what it's waiting on.
+9. Bring your own agent: an admin adds the sample outside agent by URL. It appears in the sidebar, can be @mentioned, and its tool calls get the same approval cards.
+10. The audit log shows the whole chain: who asked, which agent, each handoff and tool, its inputs and outputs, who approved it and when.
 
 ---
 
@@ -344,21 +361,23 @@ Each stage ends with the app running and all tests passing. Commits stay small.
 | 0 | **Scaffold** | This plan, Bun workspaces, Biome, tsconfig, Docker Compose with Postgres and Mailpit, CI running lint and typecheck | ½ day |
 | 1 | **Backend foundation** | Hono API with `/health`, Drizzle schema and migrations (agents, threads and calls included), idempotent insurance seed, users and roles, PGlite test setup, embeddings spike resolved | 2 days |
 | 2 | **MCP servers** | CRM, email (SMTP to Mailpit), messaging (mock and Twilio transports) and documents servers with seed data; the portal website; Playwright portal tools with screenshots; each server tested on its own | 4 days |
-| 3 | **Agent loop and team** | Model adapter (OpenAI-compatible and mock); streaming loop with argument validation, error results and fallback model; agent teams with allowlists and handoffs; MCP manager; internal tools; run events over SSE; budgets; cost tracking; adapter tests on recorded provider streams | 3½ days |
+| 3 | **Agent loop and team** | Model adapter (OpenAI-compatible and mock); streaming loop with argument validation, error results and fallback model; five-agent teams with allowlists and handoffs; scheduler (one task per agent, agents in parallel, approval waits free the agent); AG-UI adapter for outside agents, with the sample agent; MCP manager; internal tools; run events over SSE; budgets; cost tracking; adapter tests on recorded provider streams | 5 days |
 | 4 | **Approvals, policies, audit** | Gateway with three-way policies and conditions (amounts, consent, quiet hours); approval pause and resume across requests; input-hash binding; role checks; idempotent executions; hash-chained append-only audit; vitest coverage of each | 2½ days |
-| 5 | **Frontend: one screen** | The three-pane workspace: inbox for every channel with a needs-my-approval filter; case timeline with live steps, screenshots, @mentions, inline approvals and replies by email or text; customer panel; case receipt. Admin pages: audit log, connected tools (connect, disconnect, health, last sync, add by URL, policies), branding. Role switcher. The customer's phone with texts and browser voice calls | 5 days |
-| 6 | **Vertical templates** | Healthcare, legal and accounting seeds, labels, agent teams and mock scenarios, including the phone and text moments; dropdown swaps everything | 2 days |
-| 7 | **Tests, CI and bake-off** | Playwright end-to-end test of the insurance task in mock mode: approvals work, the operator never leaves OpsDeck, and every email, text, call and portal step shows in the case; GitHub Actions runs lint, typecheck, unit and e2e (all in mock mode, so CI costs nothing); bake-off across the candidate models, single agent versus team, picks the default | 2 days |
+| 5 | **Frontend: the AI team on one screen** | OpenBot-style workspace: sidebar with each agent's live status and queue, Needs you, and conversations; conversations with several agents, handoffs, @mentions, approval and result cards, and replies by email or text; the agent's screen (browser, call, draft, documents, customer, activity); agent pages (job, tools and policies, who it hands work to, current and queued work, memory, activity; add an agent or an outside agent); receipt; admin pages (audit log, connected tools with add by URL, branding); role switcher; the customer's phone with texts and browser voice calls | 5½ days |
+| 6 | **Vertical templates** | Healthcare, legal and accounting seeds, labels, five-agent teams and mock scenarios, including the phone and text moments; dropdown swaps everything | 2 days |
+| 7 | **Tests, CI and bake-off** | Playwright end-to-end test of the insurance task in mock mode: approvals work, the operator never leaves OpsDeck, and every email, text, call and portal step shows in its conversation; GitHub Actions runs lint, typecheck, unit and e2e (all in mock mode, so CI costs nothing); bake-off across the candidate models picks the default model and measures the team's overhead against a single agent | 2 days |
 | 8 | **README and demo** | 30-second pitch built on the before and after (seven tools, one screen), mermaid diagram, screenshots, "add an integration in 10 minutes" guide, decisions doc, LICENSE, NOTICE, 2-minute demo script | 1 day |
 
-Total: about 22½ working days, roughly 4½ weeks. Moving browser voice calls to v0.2 would save about 2 days.
+Total: about 24½ working days, roughly 5 weeks. Moving browser voice calls to v0.2 would save about 2 days, and leaving outside agents for later would save about 1.
 
 ### Definition of done for v0.1
 - `docker compose up` brings up a seeded app at `http://localhost:3000` in a couple of minutes.
 - It works with no key (mock mode) and with only `OPSDECK_LLM_API_KEY` set (an OpenRouter key).
 - The insurance task completes end to end with approvals in both modes, with visible handoffs between agents, and the operator never leaves OpsDeck.
-- Email, texts and a browser voice call all show in the case timeline, and sent email also arrives in Mailpit.
-- Each closed case shows its receipt.
+- The sidebar shows several agents working at once during the demo, and each agent's page shows its job, tools and activity.
+- Email, texts and a browser voice call all show in their conversations, and sent email also arrives in Mailpit.
+- The sample outside agent joins over AG-UI, and its tool calls get approval cards like any other agent's.
+- Each finished conversation shows its receipt.
 - The dropdown switches between all four verticals.
 - The bake-off table is in the README, and the default model passed every run.
 - Lint, typecheck, unit tests and e2e are green in CI.
@@ -373,15 +392,17 @@ Total: about 22½ working days, roughly 4½ weeks. Moving browser voice calls to
 | Playwright may misbehave under Bun | Run the portal server on Node; nothing else depends on it |
 | The real model's runs vary between takes | Rehearse the demo; keep mock mode as a backup for recordings |
 | Cheap models make more tool-calling mistakes | zod validation with error results that tell the model what to fix, short tool lists per agent, fixed portal scripts, step budget, optional fallback model. The bake-off measures each model's pass rate; mock mode covers recordings |
-| A team of agents can use more tokens and lose context at handoffs | A written brief at each handoff, one agent at a time, and the bake-off compares the team with a single agent. If the single agent wins, it becomes the default |
+| A team of agents can use more tokens and lose context at handoffs | A written brief at each handoff and agents taking turns within a conversation. The bake-off measures the team's overhead against a single agent, and roles that keep handing work back and forth get merged |
 | Providers stream tool calls differently (finish reasons, argument chunks, usage) | One adapter, tested against recorded streams from several providers, so tests stay free and offline |
 | Browser speech recognition varies by browser | Record the demo in Chrome; the customer's phone also accepts typing; real calls move to Twilio in v0.2 |
 | Real US texting needs carrier registration (A2P 10DLC), which takes days to weeks | The demo uses the mock transport; register early only if real texts are needed |
 | Provider data terms (matters for production, not the demo) | Demo data is fictional. For real insurer data: only providers that neither keep nor train on prompts (OpenRouter can filter providers by data policy), or an open-weight model self-hosted in the insurer's cloud. It's a config change, not a rewrite |
 | The Playwright image is large | Only the portal server uses the Playwright base image |
 | We're guessing at what staff juggle today | The seven-tools list is an assumption. Before the demo, spend 20 minutes with one or two people who do the job (an agency coordinator, a clinic front desk) and use their words in the pitch |
-| One screen gets crowded as channels and agents grow | Three fixed panes, agents' internal steps folded up by default, and messages to the customer styled differently from internal ones |
-| Scope creep | v0.2 and later: real phone numbers and staff taking calls in OpsDeck, scheduled routines (such as checking portals so status changes arrive in the inbox), parallel agents, Slack and Teams channels, free-form browser writes, hosted browsers or cloud desktops, real sign-in and SSO, shared hosting for many client companies |
+| The screen gets busy with five agents and many conversations | One-word agent statuses, Needs you pinned at the top, internal steps folded up by default, and messages to the customer styled differently from internal ones |
+| Two agents change the same record at once | Within a conversation agents take turns. Across conversations, writes wait for approvals bound to exact inputs, and the CRM tools check the record's version before writing, so a stale write fails and the agent re-reads |
+| An outside agent acts beyond our gateway | It receives only the tools an admin granted, and those calls go through the gateway. What it runs on its own side is outside our control, so outside agents start with read-only tools |
+| Scope creep | v0.2 and later: real phone numbers and staff taking calls in OpsDeck, scheduled routines (such as checking portals so status changes arrive as conversations), several agents working at once inside one conversation, taking control of an agent's browser (for logins and 2FA), skills recorded from a demonstration, Slack and Teams channels, free-form browser writes, hosted browsers or cloud desktops, real sign-in and SSO, shared hosting for many client companies |
 | IP hygiene | Everything written fresh; no employer material; third-party code credited in `NOTICE` |
 
 ---
