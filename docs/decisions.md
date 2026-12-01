@@ -5,10 +5,13 @@ Every major choice in OpsDeck, the alternatives we turned down, and what would c
 ## Short answers
 
 **What's the point of OpsDeck?**
-One screen for the people doing the work. Staff at an agency or a clinic switch all day between the CRM, email, the phone, a texting app, a portal with no API, a document drive and a chat app to ask a supervisor. In OpsDeck, everything arrives in one inbox, agents do the legwork in the other systems, and staff approve what matters. For a founder, it shows that whatever they've built (a voice agent, an email agent, a portal bot) can reach their clients as one workspace, not one more tool to log into.
+A team of AI agents on one screen, each doing a different job, for people who'd otherwise juggle seven tools. Staff at an agency or a clinic switch all day between the CRM, email, the phone, a texting app, a portal with no API, a document drive and a chat app to ask a supervisor. In OpsDeck, one agent reads what comes in, one works the portal, one answers the phone and one writes to customers, while staff watch and approve. For a founder, it shows that whatever they've built (a voice agent, an email agent, a portal bot) can reach their clients as one workspace, not one more tool to log into.
 
 **Isn't that just a shared inbox, or RPA?**
 A shared inbox brings the messages together, but staff still go to the CRM and the portal to do the work. RPA bots do the portal work, but out of sight, and nobody can step in until something breaks. OpsDeck puts the messages, the work in the other systems and the approvals in one place.
+
+**It looks like OpenBot. Why not fork OpenBot?**
+OpenBot's conversations and memory run on CopilotKit Intelligence, which is licensed separately: free on a laptop, a trial for evaluation, a paid license in production. We follow its interface, borrow MIT components where they fit, and own the backend, because the gateway, approvals and audit are what we're showing.
 
 **Why build your own harness instead of using a framework?**
 Because the harness is the product. Safety lives in the control flow: where a run pauses, what an approval is bound to, how a resumed run avoids sending the same email twice. In our loop that's a few hundred lines we can unit-test. A framework would hide exactly the part we want to show.
@@ -23,19 +26,25 @@ Least privilege and smaller prompts. The agent that reads untrusted email can't 
 
 ## Product
 
-### 1. One screen for the client's staff
-**Decision:** three fixed panes (an inbox for every channel, one timeline per case, the customer's details) plus a few admin pages. If a step makes staff open another app, it's a bug, and the end-to-end test checks for it.
-**Why:** switching between tools is where time goes and where work gets dropped. With one timeline, anyone can pick up a case and see everything that happened on every channel.
+### 1. An OpenBot-style workspace: a team of AI agents on one screen
+**Decision:** a sidebar of agents and conversations, conversations where several agents work with staff, and the working agent's screen beside the conversation. Each agent has one job, its own tools, a status everyone can see and a profile page. If a step makes staff open another app, it's a bug, and the end-to-end test checks for it.
+**Why:**
+- *Different agents doing different work is the product.* Founders see a team splitting the job the way people would, and staff can tell at a glance who is doing what.
+- *One screen.* Switching between tools is where time goes and where work gets dropped.
+- *A familiar shape.* It's the layout founders know from AI-coworker workspaces such as OpenBot, so the demo needs little explaining.
+
 **Alternatives considered:**
+- *A helpdesk layout (inbox, case timeline, customer panel).* Our first draft. It's efficient, but it hides the agents behind a timeline, and showing them is the point.
+- *One assistant in a chat.* It can't show a division of labor, and one agent holding every tool is harder to secure (decision 6).
 - *A copilot inside each existing tool* (a sidebar in the CRM, a plugin in Outlook). Staff still switch tools, and each copilot sees only its own tool's data.
 - *A shared inbox* (Front- or Zendesk-style). It brings the messages together, but the work still happens in the CRM and the portal.
-- *Separate agents per channel* (one product for voice, one for email, a portal bot). Each is one more tool to watch, and none of them sees the whole case.
+- *Separate agent products per channel* (one for voice, one for email, a portal bot). Each is one more tool to watch, and none of them sees the whole case.
 - *Replacing the client's CRM with an all-in-one system.* That's a data migration and a much bigger buying decision.
 
-**Would change if:** a client's staff already live in one system all day, such as a firm run entirely in Salesforce. Then the same panes could ship as an app inside that system.
+**Would change if:** the people who do this work tell us they think in queues, not agents. Then the conversation list becomes the main view; the data model stays the same.
 
 ### 2. A layer over the client's systems, not a replacement
-**Decision:** customer, policy and claim data stay in the client's systems. OpsDeck reads and writes through their APIs, or through the website when there's no API. It stores only its own records (cases, conversations, approvals, the audit log) and a search index.
+**Decision:** customer, policy and claim data stay in the client's systems. OpsDeck reads and writes through their APIs, or through the website when there's no API. It stores only its own records (conversations, approvals, the audit log) and a search index.
 **Why:** there's nothing to migrate and only one source of truth, and if OpsDeck is down the old tools still work. That makes it an easier yes for an insurer's IT and security teams.
 **Alternatives considered:** *copying the client's data into our own database.* Reads would be faster and search richer, but there would be two sources of truth and a sync job that can go wrong.
 **Known gap:** a change someone makes directly in the old system shows up on OpsDeck's next read, not instantly. Webhooks, or scheduled checks for systems without them, come later.
@@ -51,10 +60,10 @@ Least privilege and smaller prompts. The agent that reads untrusted email can't 
 ## Harness
 
 ### 4. Our own codebase, not a forked agent console
-**Decision:** written from scratch. CopilotKit's OpenBot (MIT) is a reference, and any code we borrow keeps its notice in `NOTICE`.
+**Decision:** written from scratch. CopilotKit's OpenBot (MIT) is the model for the interface (decision 1), and any code we borrow from its public repo keeps its notice in `NOTICE`.
 **Why:** the gateway, approvals and audit are what we're showing, so we want to own every line, and the data model they need, from day one.
 **Alternatives considered:**
-- *Fork OpenBot.* It's large (desktop, mobile and browser-extension apps, many agent-framework adapters), and its server expects a CopilotKit license or Intelligence key to start. We'd spend the first week deleting, and the result would still read as someone else's product.
+- *Fork OpenBot.* Its conversations and memory run on CopilotKit Intelligence, which is licensed separately (free on a laptop, paid in production), so an MIT project built on it isn't free to run. It's also large (desktop, mobile and browser-extension apps, Kubernetes charts, many agent-framework adapters). We'd spend the first weeks removing the dependency, and the result would still read as someone else's product.
 - *Fork OpenDots.* No longer maintained; it was folded into OpenBot.
 - *Start from OpenManus.* A general agent framework in Python, with no operator console.
 
@@ -70,18 +79,20 @@ Least privilege and smaller prompts. The agent that reads untrusted email can't 
 **Would change if:** runs had to last days, with timers and retries. Then a durable workflow engine (Temporal, Inngest) would go underneath the loop, rather than an agent framework on top.
 
 ### 6. A team of agents in shared threads
-**Decision:** each vertical has a lead and three specialists (intake, portal, comms) in a group chat with people. Handoffs are tool calls that go through the gateway.
+**Decision:** each vertical has five agents (lead, intake, portal, comms, phone) who work with people in shared conversations. Handoffs are tool calls that go through the gateway. Each agent does one task at a time and queues the rest, and different agents work in parallel.
 **Why:**
 - *Least privilege.* Prompt injection in a customer email lands with Intake, which has no send tool.
 - *Smaller prompts.* Each agent sees 4 to 8 tools and a short brief, which suits cheap models.
-- *Visibility.* Staff see which agent did what in the same case timeline as the customer's messages, can @mention any of them, and approve in place.
+- *Visibility.* Staff see each agent's status in the sidebar and its work in the conversation, can @mention any of them, and approve in place.
+- *Parallel work.* Portal can file an endorsement while Phone takes a call, the way a team would.
 
 **Alternatives considered:**
-- *One agent with every tool.* Simpler, keeps all context in one place, and avoids the handoff losses described in Cognition's "Don't Build Multi-Agents". We take that seriously: handoffs carry a written brief, agents take turns rather than running in parallel, and the bake-off compares both setups.
+- *One agent with every tool.* Simpler, keeps all context in one place, and avoids the handoff losses described in Cognition's "Don't Build Multi-Agents". We take that seriously: handoffs carry a written brief, agents take turns within a conversation, and the bake-off measures what the team costs against a single agent.
 - *Agents chatting freely in a group.* Turn-taking becomes unpredictable and burns tokens. In OpsDeck an agent runs only when it's handed work or @mentioned.
-- *The A2A protocol for handoffs.* All agents run in one process, so A2A adds nothing yet. It becomes useful when agents from other vendors join a thread.
+- *The A2A protocol for handoffs.* Our agents run in one process, and outside agents join over AG-UI (decision 15), which also routes their tool calls through our gateway. A2A is for agents handing whole tasks to each other across companies; we'd add it if a partner's agent needed to delegate to ours.
+- *Many tasks per agent at once.* More throughput, but "working on six things" tells staff nothing, and Portal has one browser. For more throughput, add a second Portal agent.
 
-**Would change if:** the bake-off shows a single agent beating the team on pass rate and cost. Then the single agent becomes the default.
+**Would change if:** the team failed tasks that a single agent passes. Then we'd merge the roles that keep handing work back and forth, rather than drop the team, which is what keeps the agent reading email away from the send button.
 
 ### 7. One gateway for every action
 **Decision:** every tool call, internal tools and handoffs included, goes through `gateway.call()`: allowlist, schema, policy, approval, execution, audit.
@@ -131,7 +142,7 @@ Least privilege and smaller prompts. The agent that reads untrusted email can't 
 
 ---
 
-## Integrations and browser
+## Integrations, outside agents and browser
 
 ### 14. Integrations are MCP servers over Streamable HTTP
 **Decision:** every integration, built-in or added by a customer, is an MCP server reached over HTTP.
@@ -141,7 +152,16 @@ Least privilege and smaller prompts. The agent that reads untrusted email can't 
 - *Generating tools from OpenAPI specs.* Fine for REST APIs, but not for a browser or a mailbox, and MCP is what the agent ecosystem now ships.
 - *MCP over stdio.* It ties each server to the API's process, which rules out separate containers and add-by-URL.
 
-### 15. Fixed Playwright scripts on a local browser
+### 15. Outside agents join the team over AG-UI
+**Decision:** any agent that speaks AG-UI, the open protocol between agents and user interfaces, can join a team. An admin adds its endpoint and picks which OpsDeck tools it may use, and it appears in the sidebar like any other agent. OpsDeck passes it only those tools, so every call it makes to them comes back through the gateway.
+**Why:** founders already have agents, and AG-UI lets them bring those agents without a rewrite. It has integrations for most agent frameworks (LangChain, Mastra, Google ADK, CrewAI, Pydantic AI and others), and it's how OpenBot connects outside agents. To our loop, an outside agent looks like one more model adapter: it streams text and tool calls, and we run the tools.
+**Alternatives considered:**
+- *A2A.* It hands whole tasks between agents, but the tool calls then happen on the other side, where our gateway can't see them.
+- *A custom webhook per partner.* Every integration would be a one-off.
+
+**Known gap:** whatever the outside agent does with its own tools, on its own side, is outside our control. Outside agents start with read-only OpsDeck tools until an admin grants more.
+
+### 16. Fixed Playwright scripts on a local browser
 **Decision:** the portal server drives a local Chromium with one fixed script per portal action. Nothing needs a key.
 **Why:**
 - Deterministic and fast, so live demos don't flake.
@@ -154,26 +174,26 @@ Least privilege and smaller prompts. The agent that reads untrusted email can't 
 - *Cloud desktops (Orgo).* Orgo rents whole virtual computers by the hour. That's worth it when the legacy system is a desktop app (a green-screen terminal, Citrix, a Java client) rather than a website.
 
 **Would change if:** portals changed often enough to break scripts. Then we'd add Stagehand-style steps that find elements by description. Microsoft's Playwright MCP server can already be attached by URL as a read-only research browser.
-**Isn't this RPA?** The scripts are, on purpose: fixed steps are what make a live demo and an approval trustworthy. The difference is that an agent decides when to run them, a person approves the submit, and staff watch it happen in the case instead of in a back-office bot.
+**Isn't this RPA?** The scripts are, on purpose: fixed steps are what make a live demo and an approval trustworthy. The difference is that an agent decides when to run them, a person approves the submit, and staff watch it happen on Portal's screen instead of in a back-office bot.
 
 ---
 
 ## Channels
 
-### 16. Email over real SMTP, caught by Mailpit
-**Decision:** `send_email` sends real SMTP, and the sent message shows in the case timeline. Locally, Mailpit catches it, standing in for the customer's inbox; staff never need to open it.
+### 17. Email over real SMTP, caught by Mailpit
+**Decision:** `send_email` sends real SMTP, and the sent message shows in the conversation. Locally, Mailpit catches it, standing in for the customer's inbox; staff never need to open it.
 **Why:** the send path is real and needs no key. Production just points at another SMTP server.
 **Alternatives considered:** *a pure mock.* Sending is where integrations break, so the demo should exercise it.
 
-### 17. SMS through swappable transports
-**Decision:** a mock transport (the customer's phone, a demo drawer in the UI) by default, and Twilio when keys are set. Texts show in the same inbox and case timeline as email.
+### 18. SMS through swappable transports
+**Decision:** a mock transport (the customer's phone, a demo drawer in the UI) by default, and Twilio when keys are set. A text opens or joins a conversation, just like email.
 **Why:** the demo needs no account, and real texts are a configuration change.
 **Alternatives considered:** *Telnyx.* Its list price for US texts is roughly half of Twilio's (about $0.004 against $0.0083 per segment, before carrier fees). We start with Twilio for its ecosystem and because we plan to use its voice product. A transport is small, so adding Telnyx later is cheap.
 **Production note:** business texting from US local numbers needs A2P 10DLC registration, which takes days to weeks. Consent, quiet hours and opt-outs are enforced by policy, not by the prompt.
 
-### 18. Voice is a transport around the same loop
+### 19. Voice is a transport around the same loop
 **Decision:** speech becomes text, the harness works on text, and replies are spoken. v0.1 uses the browser's built-in speech recognition and synthesis. v0.2 adds real phone numbers through Twilio ConversationRelay, which handles speech-to-text, text-to-speech and interruptions and sends us text over a WebSocket (about $0.07 a minute plus call charges).
-**Why:** one loop, one gateway and one audit trail for every channel, so approvals and policies work on calls just as they do in chat, and a call lands in the same inbox and case as an email.
+**Why:** one loop, one gateway and one audit trail for every channel, so approvals and policies work on calls just as they do in chat, and a call opens a conversation just like an email.
 **Alternatives considered:**
 - *Hosted voice-agent platforms (Vapi, Retell, Bland).* They run the conversation loop themselves, so our gateway would sit behind their tool webhooks, and they add a per-minute markup.
 - *Speech-to-speech models (OpenAI Realtime, Gemini Live).* Lower latency, but more expensive, and their tool calls come from a different loop that we'd have to gate separately.
@@ -186,14 +206,14 @@ Least privilege and smaller prompts. The agent that reads untrusted email can't 
 
 ## Data
 
-### 19. One Postgres, with pgvector
+### 20. One Postgres, with pgvector
 **Decision:** app data, run state, the audit log and vectors live in one Postgres.
 **Why:** an approval, its execution and its audit row commit in one transaction, and there's one thing to back up.
 **Alternatives considered:**
 - *A vector database (Pinecone, Qdrant, Weaviate).* A second datastore and a consistency boundary, for a few thousand chunks.
 - *SQLite.* No pgvector, weaker concurrency, and production would need a migration anyway.
 
-### 20. Local embeddings
+### 21. Local embeddings
 **Decision:** MiniLM (384 dimensions) through transformers.js, with Postgres full-text search as the fallback.
 **Why:** no second key, no cost, and nothing leaves the machine. That's plenty for demo-scale search.
 **Alternatives considered:** *an embeddings API.* Another key and another bill, for a quality gain nobody would notice at this scale.
@@ -203,7 +223,7 @@ Least privilege and smaller prompts. The agent that reads untrusted email can't 
 
 ## Stack
 
-### 21. Bun and Hono
+### 22. Bun and Hono
 **Decision:** Bun for the runtime, workspaces and scripts; Hono for HTTP.
 **Why:** TypeScript runs directly, installs and startup are fast, and Hono is small, typed and built on web standards. One language runs from database to UI, with shared zod schemas.
 **Alternatives considered:**
@@ -212,37 +232,37 @@ Least privilege and smaller prompts. The agent that reads untrusted email can't 
 
 **Known risk:** Bun compatibility gaps. If Playwright misbehaves under Bun, the portal server runs on Node; nothing else depends on it.
 
-### 22. React, Vite and shadcn/ui
-**Why:** the console is a single-page app in front of a separate API, so there's no SEO or server rendering to gain. shadcn components are copied into the repo, so there's no UI library to be locked into.
+### 23. React, Vite and shadcn/ui
+**Why:** the console is a single-page app in front of a separate API, so there's no SEO or server rendering to gain. shadcn components are copied into the repo, so there's no UI library to be locked into. OpenBot's app also uses shadcn/ui, so the interface pieces we borrow from it fit.
 **Alternatives considered:** *Next.js.* Server components and file-based routing add little here and blur the line between UI and API.
 
-### 23. Server-Sent Events for live steps
+### 24. Server-Sent Events for live steps
 **Why:** the stream only flows from server to browser. SSE runs over plain HTTP, reconnects by itself, and replays missed events from `run_events` using the last event ID.
 **Alternatives considered:** *WebSockets.* Actions already go over REST, and WebSockets are harder to run behind proxies. Voice is the exception, because audio and text flow both ways.
 
-### 24. Drizzle
+### 25. Drizzle
 **Why:** SQL-first, typed and light. It works with PGlite in tests, and pgvector queries read naturally.
 **Alternatives considered:** *Prisma.* Its schema language and generated client add a layer between us and SQL, and vector queries end up as raw SQL anyway.
 
-### 25. PGlite for unit tests
+### 26. PGlite for unit tests
 **Why:** real Postgres compiled to WebAssembly, pgvector included, running inside the test process. Tests exercise real SQL, including constraints and the audit trigger, with no Docker.
 **Alternatives considered:** *mocks,* which can't test the trigger, and *Testcontainers,* which needs Docker and is slower. PGlite allows a single connection, so CI also runs the end-to-end test against real Postgres.
 
-### 26. Biome
+### 27. Biome
 **Why:** one fast tool and one config for linting and formatting.
 **Alternatives considered:** *ESLint with Prettier.* Two tools, more config, slower. ESLint's plugin ecosystem is larger, but we don't need it.
 
-### 27. Docker Compose, not Kubernetes
+### 28. Docker Compose, not Kubernetes
 **Why:** one command on a laptop is the requirement. Every service is already a container, so moving to a cluster later is packaging work, not a redesign.
 
-### 28. MIT license
+### 29. MIT license
 **Why:** founders can fork it and ship, and it's compatible with code borrowed from CopilotKit's MIT project.
 **Alternatives considered:** *AGPL or a source-available license.* Either would put off the people we want using it. For the same reason, we avoid AGPL dependencies.
 
-### 29. A role switcher instead of real sign-in
+### 30. A role switcher instead of real sign-in
 **Why:** the demo has to show operator and approver views in seconds. The server still checks roles on every approval.
 **Would change if:** a real customer used it. Then proper sign-in and SSO come first.
 
-### 30. Our own run events and audit log before an observability vendor
+### 31. Our own run events and audit log before an observability vendor
 **Why:** the UI needs them anyway, and they can replay any run.
 **Alternatives considered:** *Langfuse, LangSmith or OpenTelemetry from day one.* They'd duplicate data we already store. Emitting OpenTelemetry spans later lets any of them ingest it.
