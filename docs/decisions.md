@@ -5,7 +5,7 @@ Every major choice in OpsDeck, the alternatives we turned down, and what would c
 ## Short answers
 
 **What's the point of OpsDeck?**
-A team of AI agents on one screen, each doing a different job, for people who'd otherwise juggle seven tools. Staff at an agency or a clinic switch all day between the CRM, email, the phone, a texting app, a portal with no API, a document drive and a chat app to ask a supervisor. In OpsDeck, one agent reads what comes in, one works the portal, one answers the phone and one writes to customers, while staff watch and approve. For a founder, it shows that whatever they've built (a voice agent, an email agent, a portal bot) can reach their clients as one workspace, not one more tool to log into.
+A team of AI agents on one screen, each doing a different job, for people who'd otherwise juggle seven tools. Staff at an agency or a clinic switch all day between the CRM, email, the phone, a texting app, a portal with no API, a document drive and a chat app to ask a supervisor. In OpsDeck, one agent reads what comes in, one works the portal, one answers the phone and one writes to customers, while staff watch and approve. Each agent has its own chat and group chats bring them together, the way OpenBot and Grok Bot work. For a founder, it shows that whatever they've built (a voice agent, an email agent, a portal bot) can reach their clients as one workspace, not one more tool to log into.
 
 **Isn't that just a shared inbox, or RPA?**
 A shared inbox brings the messages together, but staff still go to the CRM and the portal to do the work. RPA bots do the portal work, but out of sight, and nobody can step in until something breaks. OpsDeck puts the messages, the work in the other systems and the approvals in one place.
@@ -26,12 +26,16 @@ Least privilege and smaller prompts. The agent that reads untrusted email can't 
 
 ## Product
 
-### 1. An OpenBot-style workspace: a team of AI agents on one screen
-**Decision:** a sidebar of agents and conversations, conversations where several agents work with staff, and the working agent's screen beside the conversation. Each agent has one job, its own tools, a status everyone can see and a profile page. If a step makes staff open another app, it's a bug, and the end-to-end test checks for it.
+### 1. A team of AI agents in a messaging app
+**Decision:** the workspace works like a messaging app, as OpenBot and Grok Bot do. Every agent has its own chat: click it in the sidebar and the chat opens. Group chats hold two to six agents plus staff; inbound work opens one automatically, and anyone can start one. Lead sits at the top of the sidebar like a chief of staff. While an agent works in a browser or on a call, its screen slides in beside the chat. If a step makes staff open another app, it's a bug, and the end-to-end test checks for it.
 **Why:**
 - *Different agents doing different work is the product.* Founders see a team splitting the job the way people would, and staff can tell at a glance who is doing what.
 - *One screen.* Switching between tools is where time goes and where work gets dropped.
-- *A familiar shape.* It's the layout founders know from AI-coworker workspaces such as OpenBot, so the demo needs little explaining.
+- *Nothing to learn.* Everyone knows how a messaging app works, and founders know this layout from AI-coworker products such as OpenBot and Grok Bot.
+
+**Where we differ from Grok Bot:**
+- *Approvals show in the group chat,* @mentioning whoever can approve, and also collect under Needs you. Grok Bot keeps approvals out of group chats, which suits one person's own bots. OpsDeck serves a team with roles, so the group sees what's waiting and who approved it.
+- *Who answers a message without an @mention:* Lead decides when it's in the group; otherwise one cheap routing call picks the agent whose job fits. Asking every agent whether it should answer would cost a model call per agent per message.
 
 **Alternatives considered:**
 - *A helpdesk layout (inbox, case timeline, customer panel).* Our first draft. It's efficient, but it hides the agents behind a timeline, and showing them is the point.
@@ -41,10 +45,10 @@ Least privilege and smaller prompts. The agent that reads untrusted email can't 
 - *Separate agent products per channel* (one for voice, one for email, a portal bot). Each is one more tool to watch, and none of them sees the whole case.
 - *Replacing the client's CRM with an all-in-one system.* That's a data migration and a much bigger buying decision.
 
-**Would change if:** the people who do this work tell us they think in queues, not agents. Then the conversation list becomes the main view; the data model stays the same.
+**Would change if:** the people who do this work tell us they think in queues, not agents. Then the chat list sorts by deadline and becomes the main view; the data model stays the same.
 
 ### 2. A layer over the client's systems, not a replacement
-**Decision:** customer, policy and claim data stay in the client's systems. OpsDeck reads and writes through their APIs, or through the website when there's no API. It stores only its own records (conversations, approvals, the audit log) and a search index.
+**Decision:** customer, policy and claim data stay in the client's systems. OpsDeck reads and writes through their APIs, or through the website when there's no API. It stores only its own records (chats, approvals, the audit log) and a search index.
 **Why:** there's nothing to migrate and only one source of truth, and if OpsDeck is down the old tools still work. That makes it an easier yes for an insurer's IT and security teams.
 **Alternatives considered:** *copying the client's data into our own database.* Reads would be faster and search richer, but there would be two sources of truth and a sync job that can go wrong.
 **Known gap:** a change someone makes directly in the old system shows up on OpsDeck's next read, not instantly. Webhooks, or scheduled checks for systems without them, come later.
@@ -79,16 +83,16 @@ Least privilege and smaller prompts. The agent that reads untrusted email can't 
 **Would change if:** runs had to last days, with timers and retries. Then a durable workflow engine (Temporal, Inngest) would go underneath the loop, rather than an agent framework on top.
 
 ### 6. A team of agents in shared threads
-**Decision:** each vertical has five agents (lead, intake, portal, comms, phone) who work with people in shared conversations. Handoffs are tool calls that go through the gateway. Each agent does one task at a time and queues the rest, and different agents work in parallel.
+**Decision:** each vertical has five agents (lead, intake, portal, comms, phone), each with its own chat, who work with people in group chats. Handoffs are tool calls that go through the gateway. Each agent does one task at a time and queues the rest, and different agents work in parallel.
 **Why:**
 - *Least privilege.* Prompt injection in a customer email lands with Intake, which has no send tool.
 - *Smaller prompts.* Each agent sees 4 to 8 tools and a short brief, which suits cheap models.
-- *Visibility.* Staff see each agent's status in the sidebar and its work in the conversation, can @mention any of them, and approve in place.
+- *Visibility.* Staff see each agent's status in the sidebar and its work in the chat, can @mention any of them, and approve in place.
 - *Parallel work.* Portal can file an endorsement while Phone takes a call, the way a team would.
 
 **Alternatives considered:**
 - *One agent with every tool.* Simpler, keeps all context in one place, and avoids the handoff losses described in Cognition's "Don't Build Multi-Agents". We take that seriously: handoffs carry a written brief, agents take turns within a conversation, and the bake-off measures what the team costs against a single agent.
-- *Agents chatting freely in a group.* Turn-taking becomes unpredictable and burns tokens. In OpsDeck an agent runs only when it's handed work or @mentioned.
+- *Agents chatting freely in a group.* Turn-taking becomes unpredictable and burns tokens. In OpsDeck an agent runs only when it's handed work, @mentioned, replied to, or picked by Lead or the routing call.
 - *The A2A protocol for handoffs.* Our agents run in one process, and outside agents join over AG-UI (decision 15), which also routes their tool calls through our gateway. A2A is for agents handing whole tasks to each other across companies; we'd add it if a partner's agent needed to delegate to ours.
 - *Many tasks per agent at once.* More throughput, but "working on six things" tells staff nothing, and Portal has one browser. For more throughput, add a second Portal agent.
 
@@ -102,7 +106,7 @@ Least privilege and smaller prompts. The agent that reads untrusted email can't 
 - *Approval checks inside each integration.* Rules end up duplicated and inconsistent, and a new integration starts with none.
 
 ### 8. Approvals bound to inputs, writes that can't repeat, pauses that survive restarts
-**Decision:** an approval stores a hash of the exact input. Each execution is stored under its tool call ID. Run state lives in Postgres.
+**Decision:** an approval stores a hash of the exact input. An approver may edit an email or text before approving, and the approval then binds to the edited version. Each execution is stored under its tool call ID. Run state lives in Postgres.
 **Why:** what runs is exactly what was approved. A retry or restart reuses the stored result instead of sending twice. An approval can arrive hours later.
 **Alternatives considered:** *in-memory approvals.* They vanish on restart and don't work with more than one API instance.
 
@@ -153,7 +157,7 @@ Least privilege and smaller prompts. The agent that reads untrusted email can't 
 - *MCP over stdio.* It ties each server to the API's process, which rules out separate containers and add-by-URL.
 
 ### 15. Outside agents join the team over AG-UI
-**Decision:** any agent that speaks AG-UI, the open protocol between agents and user interfaces, can join a team. An admin adds its endpoint and picks which OpsDeck tools it may use, and it appears in the sidebar like any other agent. OpsDeck passes it only those tools, so every call it makes to them comes back through the gateway.
+**Decision:** any agent that speaks AG-UI, the open protocol between agents and user interfaces, can join a team. An admin adds its endpoint and picks which OpsDeck tools it may use, and it gets its own chat in the sidebar like any other agent. OpsDeck passes it only those tools, so every call it makes to them comes back through the gateway.
 **Why:** founders already have agents, and AG-UI lets them bring those agents without a rewrite. It has integrations for most agent frameworks (LangChain, Mastra, Google ADK, CrewAI, Pydantic AI and others), and it's how OpenBot connects outside agents. To our loop, an outside agent looks like one more model adapter: it streams text and tool calls, and we run the tools.
 **Alternatives considered:**
 - *A2A.* It hands whole tasks between agents, but the tool calls then happen on the other side, where our gateway can't see them.
@@ -181,19 +185,19 @@ Least privilege and smaller prompts. The agent that reads untrusted email can't 
 ## Channels
 
 ### 17. Email over real SMTP, caught by Mailpit
-**Decision:** `send_email` sends real SMTP, and the sent message shows in the conversation. Locally, Mailpit catches it, standing in for the customer's inbox; staff never need to open it.
+**Decision:** `send_email` sends real SMTP, and the sent message shows in the chat. Locally, Mailpit catches it, standing in for the customer's inbox; staff never need to open it.
 **Why:** the send path is real and needs no key. Production just points at another SMTP server.
 **Alternatives considered:** *a pure mock.* Sending is where integrations break, so the demo should exercise it.
 
 ### 18. SMS through swappable transports
-**Decision:** a mock transport (the customer's phone, a demo drawer in the UI) by default, and Twilio when keys are set. A text opens or joins a conversation, just like email.
+**Decision:** a mock transport (the customer's phone, a demo drawer in the UI) by default, and Twilio when keys are set. A text opens or joins a chat, just like email.
 **Why:** the demo needs no account, and real texts are a configuration change.
 **Alternatives considered:** *Telnyx.* Its list price for US texts is roughly half of Twilio's (about $0.004 against $0.0083 per segment, before carrier fees). We start with Twilio for its ecosystem and because we plan to use its voice product. A transport is small, so adding Telnyx later is cheap.
 **Production note:** business texting from US local numbers needs A2P 10DLC registration, which takes days to weeks. Consent, quiet hours and opt-outs are enforced by policy, not by the prompt.
 
 ### 19. Voice is a transport around the same loop
 **Decision:** speech becomes text, the harness works on text, and replies are spoken. v0.1 uses the browser's built-in speech recognition and synthesis. v0.2 adds real phone numbers through Twilio ConversationRelay, which handles speech-to-text, text-to-speech and interruptions and sends us text over a WebSocket (about $0.07 a minute plus call charges).
-**Why:** one loop, one gateway and one audit trail for every channel, so approvals and policies work on calls just as they do in chat, and a call opens a conversation just like an email.
+**Why:** one loop, one gateway and one audit trail for every channel, so approvals and policies work on calls just as they do in chat, and a call opens a chat just like an email. Staff can also voice chat with any agent from its own chat.
 **Alternatives considered:**
 - *Hosted voice-agent platforms (Vapi, Retell, Bland).* They run the conversation loop themselves, so our gateway would sit behind their tool webhooks, and they add a per-minute markup.
 - *Speech-to-speech models (OpenAI Realtime, Gemini Live).* Lower latency, but more expensive, and their tool calls come from a different loop that we'd have to gate separately.
