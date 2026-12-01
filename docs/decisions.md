@@ -82,7 +82,7 @@ Least privilege and smaller prompts. The agent that reads untrusted email can't 
 
 **Would change if:** runs had to last days, with timers and retries. Then a durable workflow engine (Temporal, Inngest) would go underneath the loop, rather than an agent framework on top.
 
-### 6. A team of agents in shared threads
+### 6. A team of agents, each with its own chat, working in group chats
 **Decision:** each vertical has five agents (lead, intake, portal, comms, phone), each with its own chat, who work with people in group chats. Handoffs are tool calls that go through the gateway. Each agent does one task at a time and queues the rest, and different agents work in parallel.
 **Why:**
 - *Least privilege.* Prompt injection in a customer email lands with Intake, which has no send tool.
@@ -91,7 +91,7 @@ Least privilege and smaller prompts. The agent that reads untrusted email can't 
 - *Parallel work.* Portal can file an endorsement while Phone takes a call, the way a team would.
 
 **Alternatives considered:**
-- *One agent with every tool.* Simpler, keeps all context in one place, and avoids the handoff losses described in Cognition's "Don't Build Multi-Agents". We take that seriously: handoffs carry a written brief, agents take turns within a conversation, and the bake-off measures what the team costs against a single agent.
+- *One agent with every tool.* Simpler, keeps all context in one place, and avoids the handoff losses described in Cognition's "Don't Build Multi-Agents". We take that seriously: handoffs carry a written brief, agents take turns within a chat, and the bake-off measures what the team costs against a single agent.
 - *Agents chatting freely in a group.* Turn-taking becomes unpredictable and burns tokens. In OpsDeck an agent runs only when it's handed work, @mentioned, replied to, or picked by Lead or the routing call.
 - *The A2A protocol for handoffs.* Our agents run in one process, and outside agents join over AG-UI (decision 15), which also routes their tool calls through our gateway. A2A is for agents handing whole tasks to each other across companies; we'd add it if a partner's agent needed to delegate to ours.
 - *Many tasks per agent at once.* More throughput, but "working on six things" tells staff nothing, and Portal has one browser. For more throughput, add a second Portal agent.
