@@ -75,7 +75,7 @@ The reasons behind each choice, and the alternatives we turned down, are in [doc
 |---|---|
 | Name | OpsDeck (working name; may change before launch) |
 | Product | A messaging-style workspace for the client's staff, like OpenBot or Grok Bot: click an agent to open its own chat, or start a group chat with several agents. The working agent's screen slides in beside the chat. See section 0. |
-| Base | Written from scratch. The interface follows CopilotKit's OpenBot (MIT), and we may copy UI components from its public repo, with its MIT notice in `NOTICE`. Its backend isn't used: its conversations and memory depend on CopilotKit Intelligence, which is licensed separately. No code or files from any employer, ever. |
+| Base | Written from scratch. The interface follows CopilotKit's OpenBot (MIT), and we may copy UI components from its public repo, with its MIT notice in `NOTICE`. Its backend isn't used: its conversations and memory depend on CopilotKit Intelligence, which is licensed separately. The chat model follows Grok Bot's pattern, but none of its artwork or names. No code or files from any employer, ever. |
 | Runtime | Bun 1.3, with Bun workspaces for the monorepo |
 | API | Hono on Bun, REST plus Server-Sent Events for live steps |
 | Web | React, Vite, Tailwind, shadcn/ui, TanStack Query |
