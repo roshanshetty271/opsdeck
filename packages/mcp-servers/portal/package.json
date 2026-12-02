@@ -1,0 +1,26 @@
+{
+  "name": "@opsdeck/mcp-portal",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "start": "bun src/main.ts",
+    "typecheck": "tsc -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@opsdeck/mcp-kit": "workspace:*",
+    "@opsdeck/shared": "workspace:*",
+    "@opsdeck/verticals": "workspace:*",
+    "playwright": "1.65.2",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@hono/node-server": "2.1.11",
+    "vitest": "5.1.2",
+    "@opsdeck/portal": "workspace:*"
+  }
+}

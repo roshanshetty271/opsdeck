@@ -1,0 +1,22 @@
+{
+  "name": "@opsdeck/portal",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "dev": "bun --watch src/main.ts",
+    "start": "bun src/main.ts",
+    "typecheck": "tsc -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@opsdeck/verticals": "workspace:*",
+    "hono": "4.13.23"
+  },
+  "devDependencies": {
+    "vitest": "5.1.2"
+  }
+}
