@@ -236,7 +236,7 @@ export class Scheduler {
   wake(taskId: string, outer?: TxCtx) {
     return this.txr.run(async (c) => {
       const cur = await this.row(taskId, c);
-      if (!cur || cur.state !== "waiting") return cur ? toTask(cur) : null;
+      if (cur?.state !== "waiting") return cur ? toTask(cur) : null;
       return this.transition(c, taskId, "queued", { resuming: true, waitReason: null, waitingOn: null });
     }, outer);
   }

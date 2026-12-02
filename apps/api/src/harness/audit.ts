@@ -37,18 +37,16 @@ export async function audit(tx: DbOrTx, e: AuditEntry, atMs: number) {
   const prev = last?.hash ?? GENESIS;
   const at = new Date(atMs).toISOString();
   const hash = await rowHash(prev, at, e);
-  await tx
-    .insert(auditLog)
-    .values({
-      at,
-      actor: e.actor,
-      action: e.action,
-      tool: e.tool ?? null,
-      taskId: e.taskId ?? null,
-      detail: e.detail,
-      prevHash: prev,
-      hash,
-    });
+  await tx.insert(auditLog).values({
+    at,
+    actor: e.actor,
+    action: e.action,
+    tool: e.tool ?? null,
+    taskId: e.taskId ?? null,
+    detail: e.detail,
+    prevHash: prev,
+    hash,
+  });
 }
 
 /** Re-computes the chain; returns the first broken row's ID, or null if intact. */
