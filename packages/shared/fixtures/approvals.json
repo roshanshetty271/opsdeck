@@ -1,0 +1,101 @@
+{
+  "approvals": [
+    {
+      "id": "A-1",
+      "taskId": "T-12",
+      "chatId": "case-C-1",
+      "toolCallId": "call_submit_1",
+      "tool": "portal_submit",
+      "summary": "Submit endorsement on P-1001: add 2024 CR-V, +$212/yr",
+      "status": "pending",
+      "latestRevision": 1,
+      "minApproverRole": "approver",
+      "verify": {
+        "premiumChange": 212
+      },
+      "decision": null,
+      "invalidation": null,
+      "expiresAt": "2026-12-03T14:06:00.000Z",
+      "createdAt": "2026-12-02T14:06:00.000Z"
+    },
+    {
+      "id": "A-2",
+      "taskId": "T-13",
+      "chatId": "case-C-1",
+      "toolCallId": "call_email_1",
+      "tool": "send_email",
+      "summary": "Email Jordan Smith: CR-V added, confirmation E-5521",
+      "status": "approved",
+      "latestRevision": 2,
+      "minApproverRole": "approver",
+      "verify": null,
+      "decision": {
+        "by": "u-ana",
+        "at": "2026-12-02T14:12:00.000Z",
+        "action": "approve",
+        "revision": 2,
+        "hash": "dc01053c7217a939e52aea15b28537aa7a5fa55c23bf0bc6a39200fa8cc09de7",
+        "reason": null
+      },
+      "invalidation": null,
+      "expiresAt": "2026-12-03T14:10:00.000Z",
+      "createdAt": "2026-12-02T14:10:00.000Z"
+    }
+  ],
+  "revisions": [
+    {
+      "approvalId": "A-1",
+      "revision": 1,
+      "payload": {
+        "policy": "P-1001",
+        "vehicle": {
+          "year": 2024,
+          "make": "Honda",
+          "model": "CR-V",
+          "vin": "7FARS6H59RE000123"
+        },
+        "effectiveDate": "2026-12-02",
+        "notes": "OpsDeck ref T-12"
+      },
+      "hash": "5eb8a8a54d15d5a066b59ba45ebaf25dee2eed6b709e7dcd4cc6b74ffc93d4d9",
+      "editedBy": {
+        "kind": "agent",
+        "id": "portal"
+      },
+      "note": null,
+      "createdAt": "2026-12-02T14:06:00.000Z"
+    },
+    {
+      "approvalId": "A-2",
+      "revision": 1,
+      "payload": {
+        "to": "jordan.smith@example.com",
+        "subject": "Your 2024 CR-V is on policy P-1001",
+        "body": "Hi Jordan,\n\nYour 2024 Honda CR-V is now on policy P-1001 (confirmation E-5521). Your premium changes by +$212 a year.\n\nBest,\nThe agency"
+      },
+      "hash": "8a44fe22e7af774d1fe17ea06fc4d1efa35b5f2706754e177e345a50d172fe93",
+      "editedBy": {
+        "kind": "agent",
+        "id": "comms"
+      },
+      "note": null,
+      "createdAt": "2026-12-02T14:10:00.000Z"
+    },
+    {
+      "approvalId": "A-2",
+      "revision": 2,
+      "payload": {
+        "to": "jordan.smith@example.com",
+        "subject": "Your 2024 CR-V is on policy P-1001",
+        "body": "Hi Jordan,\n\nYour 2024 Honda CR-V is now on policy P-1001 (confirmation E-5521). Your premium changes by +$212 a year, starting with your January bill.\n\nBest,\nThe agency"
+      },
+      "hash": "dc01053c7217a939e52aea15b28537aa7a5fa55c23bf0bc6a39200fa8cc09de7",
+      "editedBy": {
+        "kind": "user",
+        "id": "u-ana"
+      },
+      "note": "Mention when the new premium starts",
+      "createdAt": "2026-12-02T14:11:00.000Z"
+    }
+  ]
+}

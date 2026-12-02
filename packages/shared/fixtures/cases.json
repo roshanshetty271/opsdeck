@@ -1,0 +1,36 @@
+[
+  {
+    "id": "C-1",
+    "title": "Smith: add 2024 CR-V",
+    "contact": {
+      "customerId": "CU-1001",
+      "name": "Jordan Smith",
+      "email": "jordan.smith@example.com",
+      "phone": "+15555550101"
+    },
+    "status": "open",
+    "chatId": "case-C-1",
+    "ownerAgentId": "lead",
+    "priority": 1,
+    "deadline": "2026-12-02T18:00:00.000Z",
+    "createdAt": "2026-12-02T14:01:00.000Z",
+    "closedAt": null
+  },
+  {
+    "id": "C-2",
+    "title": "Lee: fender-bender claim",
+    "contact": {
+      "customerId": "CU-1002",
+      "name": "Sam Lee",
+      "email": "sam.lee@example.com",
+      "phone": "+15555550102"
+    },
+    "status": "open",
+    "chatId": "case-C-2",
+    "ownerAgentId": "phone",
+    "priority": 2,
+    "deadline": null,
+    "createdAt": "2026-12-02T14:04:00.000Z",
+    "closedAt": null
+  }
+]

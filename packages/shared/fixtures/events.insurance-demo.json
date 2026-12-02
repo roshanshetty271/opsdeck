@@ -1,0 +1,565 @@
+[
+  {
+    "seq": 1,
+    "at": "2026-12-02T14:00:00.000Z",
+    "type": "chat.upserted",
+    "chat": {
+      "id": "dm-lead",
+      "kind": "direct",
+      "title": "Lead",
+      "caseId": null,
+      "members": [
+        {
+          "kind": "agent",
+          "id": "lead"
+        },
+        {
+          "kind": "user",
+          "id": "u-maya"
+        }
+      ],
+      "createdAt": "2026-12-02T14:00:00.000Z"
+    }
+  },
+  {
+    "seq": 2,
+    "at": "2026-12-02T14:00:00.000Z",
+    "type": "chat.upserted",
+    "chat": {
+      "id": "dm-portal",
+      "kind": "direct",
+      "title": "Portal",
+      "caseId": null,
+      "members": [
+        {
+          "kind": "agent",
+          "id": "portal"
+        },
+        {
+          "kind": "user",
+          "id": "u-maya"
+        }
+      ],
+      "createdAt": "2026-12-02T14:00:00.000Z"
+    }
+  },
+  {
+    "seq": 3,
+    "at": "2026-12-02T14:00:00.000Z",
+    "type": "chat.upserted",
+    "chat": {
+      "id": "case-C-1",
+      "kind": "group",
+      "title": "Smith: add 2024 CR-V",
+      "caseId": "C-1",
+      "members": [
+        {
+          "kind": "agent",
+          "id": "lead"
+        },
+        {
+          "kind": "agent",
+          "id": "intake"
+        },
+        {
+          "kind": "agent",
+          "id": "portal"
+        },
+        {
+          "kind": "agent",
+          "id": "comms"
+        },
+        {
+          "kind": "user",
+          "id": "u-maya"
+        }
+      ],
+      "createdAt": "2026-12-02T14:01:00.000Z"
+    }
+  },
+  {
+    "seq": 4,
+    "at": "2026-12-02T14:00:00.000Z",
+    "type": "chat.upserted",
+    "chat": {
+      "id": "case-C-2",
+      "kind": "group",
+      "title": "Lee: fender-bender claim",
+      "caseId": "C-2",
+      "members": [
+        {
+          "kind": "agent",
+          "id": "phone"
+        },
+        {
+          "kind": "agent",
+          "id": "portal"
+        },
+        {
+          "kind": "agent",
+          "id": "comms"
+        },
+        {
+          "kind": "user",
+          "id": "u-maya"
+        }
+      ],
+      "createdAt": "2026-12-02T14:04:00.000Z"
+    }
+  },
+  {
+    "seq": 5,
+    "at": "2026-12-02T14:01:00.000Z",
+    "type": "case.upserted",
+    "case": {
+      "id": "C-1",
+      "title": "Smith: add 2024 CR-V",
+      "contact": {
+        "customerId": "CU-1001",
+        "name": "Jordan Smith",
+        "email": "jordan.smith@example.com",
+        "phone": "+15555550101"
+      },
+      "status": "open",
+      "chatId": "case-C-1",
+      "ownerAgentId": "lead",
+      "priority": 1,
+      "deadline": "2026-12-02T18:00:00.000Z",
+      "createdAt": "2026-12-02T14:01:00.000Z",
+      "closedAt": null
+    }
+  },
+  {
+    "seq": 6,
+    "at": "2026-12-02T14:01:00.000Z",
+    "type": "case.upserted",
+    "case": {
+      "id": "C-2",
+      "title": "Lee: fender-bender claim",
+      "contact": {
+        "customerId": "CU-1002",
+        "name": "Sam Lee",
+        "email": "sam.lee@example.com",
+        "phone": "+15555550102"
+      },
+      "status": "open",
+      "chatId": "case-C-2",
+      "ownerAgentId": "phone",
+      "priority": 2,
+      "deadline": null,
+      "createdAt": "2026-12-02T14:04:00.000Z",
+      "closedAt": null
+    }
+  },
+  {
+    "seq": 7,
+    "at": "2026-12-02T14:01:00.000Z",
+    "type": "message.created",
+    "message": {
+      "channel": "email",
+      "direction": "from_customer",
+      "taskId": null,
+      "replyTo": null,
+      "mentions": [],
+      "folded": false,
+      "id": "m-1",
+      "chatId": "case-C-1",
+      "author": {
+        "kind": "customer",
+        "id": "CU-1001",
+        "name": "Jordan Smith"
+      },
+      "parts": [
+        {
+          "type": "text",
+          "text": "Bought a 2024 CR-V, please add it to my policy. VIN 7FARS6H59RE000123."
+        }
+      ],
+      "createdAt": "2026-12-02T14:01:00.000Z"
+    }
+  },
+  {
+    "seq": 8,
+    "at": "2026-12-02T14:01:00.000Z",
+    "type": "agent.status",
+    "agentId": "lead",
+    "status": "working",
+    "taskId": null,
+    "label": "Planning"
+  },
+  {
+    "seq": 9,
+    "at": "2026-12-02T14:02:00.000Z",
+    "type": "message.created",
+    "message": {
+      "channel": "chat",
+      "direction": "internal",
+      "taskId": "T-12",
+      "replyTo": null,
+      "mentions": ["portal"],
+      "folded": false,
+      "id": "m-2",
+      "chatId": "case-C-1",
+      "author": {
+        "kind": "agent",
+        "id": "lead"
+      },
+      "parts": [
+        {
+          "type": "handoff",
+          "to": "portal",
+          "taskId": "T-12",
+          "brief": "Add the 2024 CR-V, VIN 7FARS6H59RE000123, to policy P-1001"
+        }
+      ],
+      "createdAt": "2026-12-02T14:02:00.000Z"
+    }
+  },
+  {
+    "seq": 10,
+    "at": "2026-12-02T14:02:00.000Z",
+    "type": "task.upserted",
+    "task": {
+      "caseId": "C-1",
+      "requestedBy": {
+        "kind": "agent",
+        "id": "lead"
+      },
+      "parentId": null,
+      "dependsOn": [],
+      "waitReason": null,
+      "waitingOn": null,
+      "priority": 0,
+      "saved": {
+        "step": 0
+      },
+      "outcome": null,
+      "result": null,
+      "createdAt": "2026-12-02T14:02:00.000Z",
+      "updatedAt": "2026-12-02T14:06:00.000Z",
+      "id": "T-12",
+      "title": "Add 2024 CR-V to P-1001",
+      "agentId": "portal",
+      "chatId": "case-C-1",
+      "state": "running",
+      "brief": "Add the 2024 CR-V, VIN 7FARS6H59RE000123, to policy P-1001"
+    }
+  },
+  {
+    "seq": 11,
+    "at": "2026-12-02T14:02:00.000Z",
+    "type": "task.upserted",
+    "task": {
+      "caseId": "C-1",
+      "requestedBy": {
+        "kind": "agent",
+        "id": "lead"
+      },
+      "parentId": null,
+      "dependsOn": ["T-12"],
+      "waitReason": "dependency",
+      "waitingOn": "T-12",
+      "priority": 0,
+      "saved": {
+        "step": 0
+      },
+      "outcome": null,
+      "result": null,
+      "createdAt": "2026-12-02T14:02:00.000Z",
+      "updatedAt": "2026-12-02T14:02:00.000Z",
+      "id": "T-13",
+      "title": "Email Smith the confirmation",
+      "agentId": "comms",
+      "chatId": "case-C-1",
+      "state": "waiting",
+      "brief": "Email Jordan Smith the confirmation number and the premium change"
+    }
+  },
+  {
+    "seq": 12,
+    "at": "2026-12-02T14:03:00.000Z",
+    "type": "agent.status",
+    "agentId": "portal",
+    "status": "working",
+    "taskId": "T-12",
+    "label": "Browsing"
+  },
+  {
+    "seq": 13,
+    "at": "2026-12-02T14:04:00.000Z",
+    "type": "screen.updated",
+    "agentId": "portal",
+    "taskId": "T-12",
+    "screen": {
+      "kind": "browser",
+      "url": "http://localhost:4100/policies/P-1001/endorse",
+      "screenshot": "/fixtures/portal-endorse.png",
+      "caption": "Endorsement form, P-1001"
+    }
+  },
+  {
+    "seq": 14,
+    "at": "2026-12-02T14:06:00.000Z",
+    "type": "approval.upserted",
+    "approval": {
+      "id": "A-1",
+      "taskId": "T-12",
+      "chatId": "case-C-1",
+      "toolCallId": "call_submit_1",
+      "tool": "portal_submit",
+      "summary": "Submit endorsement on P-1001: add 2024 CR-V, +$212/yr",
+      "status": "pending",
+      "latestRevision": 1,
+      "minApproverRole": "approver",
+      "verify": {
+        "premiumChange": 212
+      },
+      "decision": null,
+      "invalidation": null,
+      "expiresAt": "2026-12-03T14:06:00.000Z",
+      "createdAt": "2026-12-02T14:06:00.000Z"
+    },
+    "revisions": [
+      {
+        "approvalId": "A-1",
+        "revision": 1,
+        "payload": {
+          "policy": "P-1001",
+          "vehicle": {
+            "year": 2024,
+            "make": "Honda",
+            "model": "CR-V",
+            "vin": "7FARS6H59RE000123"
+          },
+          "effectiveDate": "2026-12-02",
+          "notes": "OpsDeck ref T-12"
+        },
+        "hash": "5eb8a8a54d15d5a066b59ba45ebaf25dee2eed6b709e7dcd4cc6b74ffc93d4d9",
+        "editedBy": {
+          "kind": "agent",
+          "id": "portal"
+        },
+        "note": null,
+        "createdAt": "2026-12-02T14:06:00.000Z"
+      }
+    ]
+  },
+  {
+    "seq": 15,
+    "at": "2026-12-02T14:06:00.000Z",
+    "type": "message.created",
+    "message": {
+      "channel": "chat",
+      "direction": "internal",
+      "taskId": "T-12",
+      "replyTo": null,
+      "mentions": ["u-ana"],
+      "folded": false,
+      "id": "m-3",
+      "chatId": "case-C-1",
+      "author": {
+        "kind": "agent",
+        "id": "portal"
+      },
+      "parts": [
+        {
+          "type": "text",
+          "text": "Endorsement filled in. The premium goes up $212 a year. Ready to submit?"
+        },
+        {
+          "type": "approval_card",
+          "approvalId": "A-1"
+        }
+      ],
+      "createdAt": "2026-12-02T14:06:00.000Z"
+    }
+  },
+  {
+    "seq": 16,
+    "at": "2026-12-02T14:06:00.000Z",
+    "type": "task.upserted",
+    "task": {
+      "caseId": "C-1",
+      "requestedBy": {
+        "kind": "agent",
+        "id": "lead"
+      },
+      "parentId": null,
+      "dependsOn": [],
+      "waitReason": "approval",
+      "waitingOn": "A-1",
+      "priority": 0,
+      "saved": {
+        "step": 3,
+        "record": {
+          "system": "portal",
+          "id": "P-1001"
+        },
+        "verify": {
+          "premiumChange": 212
+        },
+        "pendingToolCallId": "call_submit_1"
+      },
+      "outcome": null,
+      "result": null,
+      "createdAt": "2026-12-02T14:02:00.000Z",
+      "updatedAt": "2026-12-02T14:06:00.000Z",
+      "id": "T-12",
+      "title": "Add 2024 CR-V to P-1001",
+      "agentId": "portal",
+      "chatId": "case-C-1",
+      "state": "waiting",
+      "brief": "Add the 2024 CR-V, VIN 7FARS6H59RE000123, to policy P-1001"
+    }
+  },
+  {
+    "seq": 17,
+    "at": "2026-12-02T14:07:00.000Z",
+    "type": "agent.status",
+    "agentId": "portal",
+    "status": "working",
+    "taskId": "T-21",
+    "label": "Browsing"
+  },
+  {
+    "seq": 18,
+    "at": "2026-12-02T14:07:00.000Z",
+    "type": "task.upserted",
+    "task": {
+      "caseId": "C-2",
+      "requestedBy": {
+        "kind": "agent",
+        "id": "phone"
+      },
+      "parentId": null,
+      "dependsOn": [],
+      "waitReason": null,
+      "waitingOn": null,
+      "priority": 0,
+      "saved": {
+        "step": 1,
+        "record": {
+          "system": "portal",
+          "id": "P-1002"
+        }
+      },
+      "outcome": null,
+      "result": null,
+      "createdAt": "2026-12-02T14:07:00.000Z",
+      "updatedAt": "2026-12-02T14:07:00.000Z",
+      "id": "T-21",
+      "title": "File Lee's claim",
+      "agentId": "portal",
+      "chatId": "case-C-2",
+      "state": "running",
+      "brief": "File a collision claim for Sam Lee, policy P-1002, loss date today"
+    }
+  },
+  {
+    "seq": 19,
+    "at": "2026-12-02T14:07:00.000Z",
+    "type": "needs_you.updated",
+    "items": [
+      {
+        "kind": "approval",
+        "id": "ny-A-1",
+        "approvalId": "A-1",
+        "chatId": "case-C-1",
+        "summary": "Submit endorsement on P-1001: add 2024 CR-V, +$212/yr",
+        "createdAt": "2026-12-02T14:06:00.000Z"
+      }
+    ]
+  },
+  {
+    "seq": 20,
+    "at": "2026-12-02T14:12:00.000Z",
+    "type": "approval.upserted",
+    "approval": {
+      "id": "A-2",
+      "taskId": "T-13",
+      "chatId": "case-C-1",
+      "toolCallId": "call_email_1",
+      "tool": "send_email",
+      "summary": "Email Jordan Smith: CR-V added, confirmation E-5521",
+      "status": "approved",
+      "latestRevision": 2,
+      "minApproverRole": "approver",
+      "verify": null,
+      "decision": {
+        "by": "u-ana",
+        "at": "2026-12-02T14:12:00.000Z",
+        "action": "approve",
+        "revision": 2,
+        "hash": "dc01053c7217a939e52aea15b28537aa7a5fa55c23bf0bc6a39200fa8cc09de7",
+        "reason": null
+      },
+      "invalidation": null,
+      "expiresAt": "2026-12-03T14:10:00.000Z",
+      "createdAt": "2026-12-02T14:10:00.000Z"
+    },
+    "revisions": [
+      {
+        "approvalId": "A-2",
+        "revision": 1,
+        "payload": {
+          "to": "jordan.smith@example.com",
+          "subject": "Your 2024 CR-V is on policy P-1001",
+          "body": "Hi Jordan,\n\nYour 2024 Honda CR-V is now on policy P-1001 (confirmation E-5521). Your premium changes by +$212 a year.\n\nBest,\nThe agency"
+        },
+        "hash": "8a44fe22e7af774d1fe17ea06fc4d1efa35b5f2706754e177e345a50d172fe93",
+        "editedBy": {
+          "kind": "agent",
+          "id": "comms"
+        },
+        "note": null,
+        "createdAt": "2026-12-02T14:10:00.000Z"
+      },
+      {
+        "approvalId": "A-2",
+        "revision": 2,
+        "payload": {
+          "to": "jordan.smith@example.com",
+          "subject": "Your 2024 CR-V is on policy P-1001",
+          "body": "Hi Jordan,\n\nYour 2024 Honda CR-V is now on policy P-1001 (confirmation E-5521). Your premium changes by +$212 a year, starting with your January bill.\n\nBest,\nThe agency"
+        },
+        "hash": "dc01053c7217a939e52aea15b28537aa7a5fa55c23bf0bc6a39200fa8cc09de7",
+        "editedBy": {
+          "kind": "user",
+          "id": "u-ana"
+        },
+        "note": "Mention when the new premium starts",
+        "createdAt": "2026-12-02T14:11:00.000Z"
+      }
+    ]
+  },
+  {
+    "seq": 21,
+    "at": "2026-12-02T14:13:00.000Z",
+    "type": "message.created",
+    "message": {
+      "channel": "email",
+      "direction": "to_customer",
+      "taskId": "T-13",
+      "replyTo": null,
+      "mentions": [],
+      "folded": false,
+      "id": "m-4",
+      "chatId": "case-C-1",
+      "author": {
+        "kind": "agent",
+        "id": "comms"
+      },
+      "parts": [
+        {
+          "type": "delivery",
+          "channel": "email",
+          "to": "jordan.smith@example.com",
+          "subject": "Your 2024 CR-V is on policy P-1001",
+          "body": "Hi Jordan,\n\nYour 2024 Honda CR-V is now on policy P-1001 (confirmation E-5521). Your premium changes by +$212 a year, starting with your January bill.\n\nBest,\nThe agency",
+          "externalId": "<opsdeck-T-13@opsdeck.local>"
+        }
+      ],
+      "createdAt": "2026-12-02T14:13:00.000Z"
+    }
+  }
+]

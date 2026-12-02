@@ -1,0 +1,97 @@
+[
+  {
+    "channel": "email",
+    "direction": "from_customer",
+    "taskId": null,
+    "replyTo": null,
+    "mentions": [],
+    "folded": false,
+    "id": "m-1",
+    "chatId": "case-C-1",
+    "author": {
+      "kind": "customer",
+      "id": "CU-1001",
+      "name": "Jordan Smith"
+    },
+    "parts": [
+      {
+        "type": "text",
+        "text": "Bought a 2024 CR-V, please add it to my policy. VIN 7FARS6H59RE000123."
+      }
+    ],
+    "createdAt": "2026-12-02T14:01:00.000Z"
+  },
+  {
+    "channel": "chat",
+    "direction": "internal",
+    "taskId": "T-12",
+    "replyTo": null,
+    "mentions": ["portal"],
+    "folded": false,
+    "id": "m-2",
+    "chatId": "case-C-1",
+    "author": {
+      "kind": "agent",
+      "id": "lead"
+    },
+    "parts": [
+      {
+        "type": "handoff",
+        "to": "portal",
+        "taskId": "T-12",
+        "brief": "Add the 2024 CR-V, VIN 7FARS6H59RE000123, to policy P-1001"
+      }
+    ],
+    "createdAt": "2026-12-02T14:02:00.000Z"
+  },
+  {
+    "channel": "chat",
+    "direction": "internal",
+    "taskId": "T-12",
+    "replyTo": null,
+    "mentions": ["u-ana"],
+    "folded": false,
+    "id": "m-3",
+    "chatId": "case-C-1",
+    "author": {
+      "kind": "agent",
+      "id": "portal"
+    },
+    "parts": [
+      {
+        "type": "text",
+        "text": "Endorsement filled in. The premium goes up $212 a year. Ready to submit?"
+      },
+      {
+        "type": "approval_card",
+        "approvalId": "A-1"
+      }
+    ],
+    "createdAt": "2026-12-02T14:06:00.000Z"
+  },
+  {
+    "channel": "email",
+    "direction": "to_customer",
+    "taskId": "T-13",
+    "replyTo": null,
+    "mentions": [],
+    "folded": false,
+    "id": "m-4",
+    "chatId": "case-C-1",
+    "author": {
+      "kind": "agent",
+      "id": "comms"
+    },
+    "parts": [
+      {
+        "type": "delivery",
+        "channel": "email",
+        "to": "jordan.smith@example.com",
+        "subject": "Your 2024 CR-V is on policy P-1001",
+        "body": "Hi Jordan,\n\nYour 2024 Honda CR-V is now on policy P-1001 (confirmation E-5521). Your premium changes by +$212 a year, starting with your January bill.\n\nBest,\nThe agency",
+        "externalId": "<opsdeck-T-13@opsdeck.local>"
+      }
+    ],
+    "createdAt": "2026-12-02T14:13:00.000Z"
+  }
+]

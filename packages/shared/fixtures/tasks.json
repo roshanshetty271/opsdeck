@@ -1,0 +1,89 @@
+[
+  {
+    "caseId": "C-1",
+    "requestedBy": {
+      "kind": "agent",
+      "id": "lead"
+    },
+    "parentId": null,
+    "dependsOn": [],
+    "waitReason": "approval",
+    "waitingOn": "A-1",
+    "priority": 0,
+    "saved": {
+      "step": 3,
+      "record": {
+        "system": "portal",
+        "id": "P-1001"
+      },
+      "verify": {
+        "premiumChange": 212
+      },
+      "pendingToolCallId": "call_submit_1"
+    },
+    "outcome": null,
+    "result": null,
+    "createdAt": "2026-12-02T14:02:00.000Z",
+    "updatedAt": "2026-12-02T14:06:00.000Z",
+    "id": "T-12",
+    "title": "Add 2024 CR-V to P-1001",
+    "agentId": "portal",
+    "chatId": "case-C-1",
+    "state": "waiting",
+    "brief": "Add the 2024 CR-V, VIN 7FARS6H59RE000123, to policy P-1001"
+  },
+  {
+    "caseId": "C-1",
+    "requestedBy": {
+      "kind": "agent",
+      "id": "lead"
+    },
+    "parentId": null,
+    "dependsOn": ["T-12"],
+    "waitReason": "dependency",
+    "waitingOn": "T-12",
+    "priority": 0,
+    "saved": {
+      "step": 0
+    },
+    "outcome": null,
+    "result": null,
+    "createdAt": "2026-12-02T14:02:00.000Z",
+    "updatedAt": "2026-12-02T14:02:00.000Z",
+    "id": "T-13",
+    "title": "Email Smith the confirmation",
+    "agentId": "comms",
+    "chatId": "case-C-1",
+    "state": "waiting",
+    "brief": "Email Jordan Smith the confirmation number and the premium change"
+  },
+  {
+    "caseId": "C-2",
+    "requestedBy": {
+      "kind": "agent",
+      "id": "phone"
+    },
+    "parentId": null,
+    "dependsOn": [],
+    "waitReason": null,
+    "waitingOn": null,
+    "priority": 0,
+    "saved": {
+      "step": 1,
+      "record": {
+        "system": "portal",
+        "id": "P-1002"
+      }
+    },
+    "outcome": null,
+    "result": null,
+    "createdAt": "2026-12-02T14:07:00.000Z",
+    "updatedAt": "2026-12-02T14:07:00.000Z",
+    "id": "T-21",
+    "title": "File Lee's claim",
+    "agentId": "portal",
+    "chatId": "case-C-2",
+    "state": "running",
+    "brief": "File a collision claim for Sam Lee, policy P-1002, loss date today"
+  }
+]

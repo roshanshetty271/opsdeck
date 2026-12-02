@@ -1,0 +1,90 @@
+[
+  {
+    "id": "dm-lead",
+    "kind": "direct",
+    "title": "Lead",
+    "caseId": null,
+    "members": [
+      {
+        "kind": "agent",
+        "id": "lead"
+      },
+      {
+        "kind": "user",
+        "id": "u-maya"
+      }
+    ],
+    "createdAt": "2026-12-02T14:00:00.000Z"
+  },
+  {
+    "id": "dm-portal",
+    "kind": "direct",
+    "title": "Portal",
+    "caseId": null,
+    "members": [
+      {
+        "kind": "agent",
+        "id": "portal"
+      },
+      {
+        "kind": "user",
+        "id": "u-maya"
+      }
+    ],
+    "createdAt": "2026-12-02T14:00:00.000Z"
+  },
+  {
+    "id": "case-C-1",
+    "kind": "group",
+    "title": "Smith: add 2024 CR-V",
+    "caseId": "C-1",
+    "members": [
+      {
+        "kind": "agent",
+        "id": "lead"
+      },
+      {
+        "kind": "agent",
+        "id": "intake"
+      },
+      {
+        "kind": "agent",
+        "id": "portal"
+      },
+      {
+        "kind": "agent",
+        "id": "comms"
+      },
+      {
+        "kind": "user",
+        "id": "u-maya"
+      }
+    ],
+    "createdAt": "2026-12-02T14:01:00.000Z"
+  },
+  {
+    "id": "case-C-2",
+    "kind": "group",
+    "title": "Lee: fender-bender claim",
+    "caseId": "C-2",
+    "members": [
+      {
+        "kind": "agent",
+        "id": "phone"
+      },
+      {
+        "kind": "agent",
+        "id": "portal"
+      },
+      {
+        "kind": "agent",
+        "id": "comms"
+      },
+      {
+        "kind": "user",
+        "id": "u-maya"
+      }
+    ],
+    "createdAt": "2026-12-02T14:04:00.000Z"
+  }
+]
