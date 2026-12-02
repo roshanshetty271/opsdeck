@@ -334,3 +334,24 @@ One coding agent, Claude Code, builds it contracts first: shared schemas change 
 - *No contracts, just code.* Faster for a week, then the API, UI, servers and tests drift apart.
 
 **Would change if:** M1 lands far behind schedule. Then splitting work out to a second agent comes back.
+
+## Changes made while building
+
+### 39. Keyword search in the Documents server, not embeddings, for v0.1
+**Decision:** document search lives in the Documents MCP server, the system that owns the documents, and ranks with BM25 keyword scoring. OpsDeck's own database has no document tables.
+**Why:** it needs no second model, download or key, it's deterministic in tests, and the demo's questions are keyword-shaped. Keeping search inside the server that owns the data matches "existing systems remain the source of truth".
+**Would change if:** a vertical needs semantic search over long documents. Embeddings can replace the ranking function without changing the tools.
+
+### 40. TypeScript 6, not 7
+**Decision:** TypeScript 6.0 for type checking.
+**Why:** TypeScript 7 is the native rewrite, and drizzle-kit and vitest still use TypeScript's JavaScript API. Revisit once the tooling supports 7.
+
+### 41. PGlite on disk when there's no DATABASE_URL
+**Decision:** the API uses Postgres when `DATABASE_URL` is set and otherwise PGlite stored under `apps/api/data/`, so `bun run dev` works without Docker. Tests use in-memory PGlite, and `OPSDECK_TEST_DATABASE_URL` runs them on real Postgres, where the parallel-claim test exercises real concurrent transactions.
+
+### 42. Built-in MCP servers run in process by default
+**Decision:** the five built-in servers speak real MCP over an in-memory transport inside the API process; each also serves Streamable HTTP for running separately. Servers added by URL always use HTTP.
+**Why:** one process to start for development and the demo, with the same protocol and the same gateway checks as a remote server.
+
+### 43. Reconcile checks are hidden tools named `reconcile_<tool>`
+**Decision:** each reconcilable write tool's server also exposes `reconcile_<tool>`, which takes the idempotency key and reports found, or not found and whether that answer is authoritative. No agent's allowlist includes them; only the gateway calls them. The idempotency key and the case reply-to address travel in MCP request metadata.
