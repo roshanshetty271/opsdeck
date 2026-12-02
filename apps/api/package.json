@@ -11,14 +11,22 @@
   },
   "dependencies": {
     "@electric-sql/pglite": "0.6.1",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "@opsdeck/mcp-kit": "workspace:*",
     "@opsdeck/shared": "workspace:*",
     "@opsdeck/verticals": "workspace:*",
     "drizzle-orm": "0.45.4",
     "hono": "4.13.23",
+    "openai": "7.68.0",
     "pg": "8.23.1",
     "zod": "4.6.7",
-    "@opsdeck/mcp-kit": "workspace:*",
-    "@modelcontextprotocol/sdk": "1.32.2"
+    "@opsdeck/mcp-crm": "workspace:*",
+    "@opsdeck/mcp-email": "workspace:*",
+    "@opsdeck/mcp-messaging": "workspace:*",
+    "@opsdeck/mcp-docs": "workspace:*",
+    "@opsdeck/mcp-portal": "workspace:*",
+    "@opsdeck/portal": "workspace:*",
+    "@hono/node-server": "2.1.11"
   },
   "devDependencies": {
     "@types/pg": "8.23.1",

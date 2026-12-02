@@ -200,3 +200,4 @@ export class MemoryTransport implements MailTransport {
     return this.sent.some((m) => m.messageId === messageId);
   }
 }
+export { SmtpTransport } from "./smtp";

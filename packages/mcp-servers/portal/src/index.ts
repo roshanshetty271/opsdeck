@@ -55,6 +55,9 @@ export class PortalDriver {
   }
 }
 
+/** The slice of a DOM table row these scripts read, so this compiles without DOM types. */
+type Row = { querySelectorAll(selector: string): ArrayLike<{ textContent: string | null }> };
+
 const Vehicle = z.object({
   year: z.number().int().min(1980).max(2027),
   make: z.string().min(1),
@@ -128,7 +131,12 @@ export function portalServer(d: PortalDriver): ServerDef {
               .evaluateAll((trs) =>
                 trs
                   .slice(1)
-                  .map((tr) => Array.from(tr.querySelectorAll("td"), (td) => td.textContent?.trim() ?? "")),
+                  .map((tr) =>
+                    Array.from(
+                      (tr as unknown as Row).querySelectorAll("td"),
+                      (td) => td.textContent?.trim() ?? "",
+                    ),
+                  ),
               );
             const hits = rows
               .filter((r) => r.length === 4)
@@ -160,7 +168,10 @@ export function portalServer(d: PortalDriver): ServerDef {
                 trs
                   .slice(1)
                   .map((tr) =>
-                    Array.from(tr.querySelectorAll("td"), (td) => td.textContent?.trim() ?? "").join(" "),
+                    Array.from(
+                      (tr as unknown as Row).querySelectorAll("td"),
+                      (td) => td.textContent?.trim() ?? "",
+                    ).join(" "),
                   ),
               );
             const s = await d.screenshot(page, `Policy ${policy_id}`);
