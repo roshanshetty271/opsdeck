@@ -1,14 +1,24 @@
 import type { Vertical } from "@opsdeck/verticals";
 import type { Db } from "./db/client";
+import { Approvals } from "./gateway/approvals";
+import { Gateway } from "./gateway/gateway";
+import { Journal } from "./gateway/journal";
+import type { ContactFacts, PolicyLookups } from "./gateway/policy";
+import { Cases } from "./harness/cases";
+import { Chats } from "./harness/chats";
 import { EventBus } from "./harness/events";
+import { NeedsYou } from "./harness/needs-you";
 import { Scheduler } from "./harness/scheduler";
 import type { Clock } from "./lib/clock";
 import { TxRunner } from "./lib/tx";
+import { registerInternalTools } from "./tools/internal";
+import { ToolRegistry } from "./tools/registry";
 
 export interface CoreDeps {
   db: Db;
   clock: Clock;
   vertical: Vertical;
+  replyDomain?: string;
 }
 
 /** Everything the harness needs, wired once. Routes, the runner and tests all use this. */
@@ -19,6 +29,14 @@ export class Core {
   readonly bus: EventBus;
   readonly txr: TxRunner;
   readonly scheduler: Scheduler;
+  readonly tools: ToolRegistry;
+  readonly chats: Chats;
+  readonly cases: Cases;
+  readonly needsYou: NeedsYou;
+  readonly approvals: Approvals;
+  readonly journal: Journal;
+  readonly gateway: Gateway;
+  readonly lookups: PolicyLookups;
 
   constructor(d: CoreDeps) {
     this.db = d.db;
@@ -27,5 +45,45 @@ export class Core {
     this.bus = new EventBus(d.db, d.clock);
     this.txr = new TxRunner(d.db, this.bus);
     this.scheduler = new Scheduler(d.db, this.txr, d.clock);
+    this.tools = new ToolRegistry();
+    this.chats = new Chats(d.db, this.txr, d.clock);
+    this.cases = new Cases(d.db, this.txr, d.clock, this.chats);
+    this.needsYou = new NeedsYou(d.db, this.txr, d.clock);
+    this.lookups = {
+      now: () => this.clock.now(),
+      contact: async (value) => {
+        const t = this.tools.get("lookup_contact");
+        if (!t) return null;
+        const out = await t.call({ contact: value }, {});
+        const cust = out.ok ? (out.data.customer as ContactFacts | null) : null;
+        return cust;
+      },
+    };
+    this.approvals = new Approvals({
+      db: d.db,
+      txr: this.txr,
+      clock: d.clock,
+      chats: this.chats,
+      needsYou: this.needsYou,
+      scheduler: this.scheduler,
+      tools: this.tools,
+      lookups: this.lookups,
+    });
+    this.journal = new Journal(d.db, this.txr, d.clock, this.needsYou, this.scheduler);
+    this.gateway = new Gateway({
+      db: d.db,
+      txr: this.txr,
+      clock: d.clock,
+      tools: this.tools,
+      approvals: this.approvals,
+      journal: this.journal,
+      scheduler: this.scheduler,
+      needsYou: this.needsYou,
+      lookups: this.lookups,
+      replyDomain: d.replyDomain ?? "opsdeck.local",
+    });
+    this.scheduler.hooks.onCancelled = (c, taskId) =>
+      this.approvals.invalidateForTask(c, taskId, "task_cancelled", "the task was cancelled");
+    registerInternalTools(this);
   }
 }
