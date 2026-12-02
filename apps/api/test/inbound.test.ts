@@ -28,14 +28,17 @@ afterAll(async () => {
   await t.close();
 });
 
-const post = (path: string, body: unknown, user = "u-maya") =>
-  app
-    .request(path, {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-opsdeck-user": user },
-      body: JSON.stringify(body),
-    })
-    .then((r) => r.json() as Promise<Record<string, any>>);
+// Loose on purpose: these tests read a few fields from several response shapes.
+// biome-ignore lint/suspicious/noExplicitAny: test helper
+type Json = Record<string, any>;
+const post = async (path: string, body: unknown, user = "u-maya"): Promise<Json> => {
+  const res = await app.request(path, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-opsdeck-user": user },
+    body: JSON.stringify(body),
+  });
+  return (await res.json()) as Json;
+};
 const sms = (from: string, body: string, sid: string) => post("/api/webhooks/sms", { sid, from, body });
 
 describe("inbound", () => {
