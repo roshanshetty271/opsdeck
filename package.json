@@ -1,0 +1,27 @@
+{
+  "name": "opsdeck",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*",
+    "packages/mcp-servers/*",
+    "examples/*"
+  ],
+  "scripts": {
+    "dev": "bun run --filter './apps/*' dev",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "typecheck": "bun run --filter '*' typecheck",
+    "test": "bun run --filter '*' test",
+    "db:up": "docker compose up -d postgres mailpit"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.9",
+    "typescript": "6.0.3",
+    "@types/bun": "1.4.5"
+  },
+  "engines": {
+    "bun": ">=1.3"
+  }
+}

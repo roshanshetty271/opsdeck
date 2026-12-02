@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: opsdeck
+      POSTGRES_PASSWORD: opsdeck
+      POSTGRES_DB: opsdeck
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U opsdeck"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  mailpit:
+    image: axllent/mailpit:v1.34.1
+    ports: ["1025:1025", "8025:8025"]
+
+volumes:
+  pgdata:

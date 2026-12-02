@@ -1,0 +1,6 @@
+# Contracts and anything that can cause an outside write, change who may
+# approve, or alter recovery need the owner's review (PLAN.md section 9).
+*                                   @roshanshetty271
+/packages/shared/                   @roshanshetty271
+/apps/api/src/gateway/              @roshanshetty271
+/apps/api/src/harness/scheduler.ts  @roshanshetty271
