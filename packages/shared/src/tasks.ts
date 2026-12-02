@@ -51,6 +51,8 @@ export const Task = z.object({
   priority: z.number().int(), // higher runs first
   brief: z.string(), // the handoff brief or the request: the task starts from this, not the whole history
   saved: SavedState,
+  /** A running task asked to stop; it stops at its next step boundary. */
+  cancelRequested: z.boolean(),
   outcome: z.string().nullable(), // e.g. "cancelled after: endorsement submitted (confirmation E-5521)"
   result: z.record(z.string(), z.unknown()).nullable(), // verified result dependents can read
   createdAt: Timestamp,

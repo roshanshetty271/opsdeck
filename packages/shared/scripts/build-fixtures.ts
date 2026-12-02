@@ -191,6 +191,7 @@ const task = (
   waitingOn: null,
   priority: 0,
   saved: { step: 0 },
+  cancelRequested: false,
   outcome: null,
   result: null,
   createdAt: at(2),

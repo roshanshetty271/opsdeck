@@ -19,6 +19,7 @@ export const toTask = (r: Row<typeof s.tasks>): Task => ({
   priority: r.priority,
   brief: r.brief,
   saved: r.saved as Task["saved"],
+  cancelRequested: r.cancelRequested,
   outcome: r.outcome,
   result: r.result as Task["result"],
   createdAt: isoOf(r.createdAt)!,

@@ -21,6 +21,7 @@
       },
       "pendingToolCallId": "call_submit_1"
     },
+    "cancelRequested": false,
     "outcome": null,
     "result": null,
     "createdAt": "2026-12-02T14:02:00.000Z",
@@ -46,6 +47,7 @@
     "saved": {
       "step": 0
     },
+    "cancelRequested": false,
     "outcome": null,
     "result": null,
     "createdAt": "2026-12-02T14:02:00.000Z",
@@ -75,6 +77,7 @@
         "id": "P-1002"
       }
     },
+    "cancelRequested": false,
     "outcome": null,
     "result": null,
     "createdAt": "2026-12-02T14:07:00.000Z",
