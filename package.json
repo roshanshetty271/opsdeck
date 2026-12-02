@@ -9,7 +9,7 @@
     "examples/*"
   ],
   "scripts": {
-    "dev": "bun run --filter './apps/*' dev",
+    "dev": "bun run --filter '@opsdeck/api' --filter '@opsdeck/web' dev",
     "lint": "biome check .",
     "format": "biome format --write . && biome check --write .",
     "typecheck": "bun run --filter '*' typecheck",

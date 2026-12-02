@@ -7,7 +7,7 @@ import {
   NewGroupChat,
   PostMessage,
 } from "@opsdeck/shared";
-import { and, desc, eq, inArray, ne } from "drizzle-orm";
+import { and, desc, eq, inArray, max, ne } from "drizzle-orm";
 import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import { z } from "zod";
@@ -18,6 +18,8 @@ import {
   auditLog,
   chats as chatsTable,
   integrations,
+  messages as messageRows,
+  runEvents,
   runs,
   tasks,
   toolPolicies,
@@ -27,7 +29,7 @@ import { verifyAuditChain } from "./harness/audit";
 import { Commands } from "./harness/commands";
 import { Router } from "./harness/router";
 import { iso } from "./lib/clock";
-import { toApproval, toTask } from "./lib/mappers";
+import { toApproval, toMessage, toTask } from "./lib/mappers";
 import type { System } from "./system";
 
 const TYPES: Record<string, string> = {
@@ -97,8 +99,21 @@ export function createApp(sys?: System, opts: { webDist?: string } = {}) {
     const revisions = Object.fromEntries(
       await Promise.all(approvalRows.map(async (a) => [a.id, await core.approvals.revisions(a.id)] as const)),
     );
-    const last = (await core.bus.since(0, 1_000_000)).at(-1)?.seq ?? 0;
+    await core.bus.flush();
+    const [{ last }] = (await core.db.select({ last: max(runEvents.seq) }).from(runEvents)) as [
+      { last: number | null },
+    ];
+    // The newest visible message in each chat, for sidebar previews.
+    const recent = await core.db
+      .select()
+      .from(messageRows)
+      .where(eq(messageRows.folded, false))
+      .orderBy(desc(messageRows.seq))
+      .limit(3000);
+    const lastMessages: Record<string, ReturnType<typeof toMessage>> = {};
+    for (const m of recent) if (!lastMessages[m.chatId]) lastMessages[m.chatId] = toMessage(m);
     return c.json({
+      lastMessages,
       vertical: {
         id: core.vertical.id,
         name: core.vertical.name,
@@ -115,7 +130,7 @@ export function createApp(sys?: System, opts: { webDist?: string } = {}) {
       revisions,
       needsYou,
       receipts,
-      lastSeq: last,
+      lastSeq: Number(last ?? 0),
       portalUrl: sys.portal.url,
     });
   });
@@ -134,7 +149,7 @@ export function createApp(sys?: System, opts: { webDist?: string } = {}) {
         off();
       });
       for (const e of await core.bus.since(last)) {
-        await stream.writeSSE({ id: String(e.seq), event: e.type, data: JSON.stringify(e) });
+        await stream.writeSSE({ id: String(e.seq), data: JSON.stringify(e) });
         last = e.seq;
       }
       while (!stream.aborted) {
@@ -149,7 +164,7 @@ export function createApp(sys?: System, opts: { webDist?: string } = {}) {
         const e = queue.shift() as { seq: number; type: string };
         if (e.seq <= last) continue;
         last = e.seq;
-        await stream.writeSSE({ id: String(e.seq), event: e.type, data: JSON.stringify(e) });
+        await stream.writeSSE({ id: String(e.seq), data: JSON.stringify(e) });
       }
       off();
     }),
