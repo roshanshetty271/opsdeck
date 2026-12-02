@@ -94,9 +94,9 @@ The reasons behind each choice, and the alternatives we turned down, are in [doc
 | Tests | vitest for the API, against PGlite (in-memory Postgres with pgvector, so no Docker is needed), including concurrency and crash-injection tests, plus Playwright end-to-end tests |
 | Lint and types | Biome (lint and format) and `tsc --noEmit` |
 | License | MIT |
-| Publishing | A personal GitHub account. |
+| Publishing | A personal GitHub account, with `gh` signed in to it |
 | Hosting | One deployment (containers and database) per client company, branded from settings. Shared hosting for many clients comes later. |
-| Delivery | Codex builds the scheduler, gateway and recovery; Claude Code builds the workspace UI and connectors; both work against shared contracts agreed first, and Roshan integrates. See section 9. |
+| Delivery | Claude Code builds both the backend core and the workspace, contracts first: shared schemas change in their own commits before any feature uses them, and Roshan reviews contract changes and anything consequential. See section 9. |
 
 **Changes from the spec:** the spec asked for the Anthropic SDK and `ANTHROPIC_API_KEY`. OpsDeck runs on the cheapest capable model instead. It still needs only one key, and none at all in mock mode. The agent chat panel becomes a messaging-style workspace where five agents each have their own chat and work with staff in group chats, each piece of work ends with a receipt, outside agents can join over AG-UI, and the plan adds SMS and voice. The spec didn't ask for any of these.
 
@@ -479,7 +479,7 @@ Everything below happens on one screen. The presenter also plays the customers, 
 
 ## 9. Delivery: shared contracts, owners and milestones
 
-Two coding agents build OpsDeck in parallel, with Roshan as integration owner. Parallel work only holds together if the shared contracts are agreed first and change in one place.
+Claude Code builds OpsDeck, with Roshan as reviewer and integration owner. The plan first split the work between Codex and Claude Code; on 2026-12-02 Roshan moved all of it to Claude Code. The contracts-first discipline stays, because the API, the web app, the MCP servers and the tests all build against the same schemas.
 
 ### Shared contracts, agreed before feature work
 `packages/shared` holds zod schemas, state machines and JSON fixtures for:
@@ -489,34 +489,33 @@ Two coding agents build OpsDeck in parallel, with Roshan as integration owner. P
 - **Tool calls:** tool definition with risk class and write protection, tool result, journal states and reconciliation outcomes.
 - **Run events and receipts:** the event stream the UI renders, and how a receipt adds up.
 
-Both sides test against the same fixtures. A contract change is its own pull request with no feature code. Either agent can propose one, the other reviews it, and Roshan approves and merges it. Nobody changes a shared schema inside a feature PR.
+Every consumer tests against the same fixtures. A contract change is its own commit with no feature code, so it can be reviewed on its own. Nobody changes a shared schema inside a feature commit.
 
 ### Owners
 
 | Work | Owner | Reviewer |
 |---|---|---|
-| Shared contracts (`packages/shared`) | Either agent proposes; Roshan merges | The other agent |
-| Scheduler, tasks and leases, gateway, approvals and revisions, the journal and reconciliation, inbound dedup and case linking, recovery, concurrency and crash tests, model adapters, the AG-UI adapter and conformance check, the bake-off | Codex | Claude Code |
-| Workspace UI and chat interactions, MCP connectors (including their idempotency keys and reconcile checks), the portal website and Playwright tools, voice UI, vertical seeds and scenarios, the reference outside agent, e2e tests | Claude Code | Codex |
-| Integration, the demo, the README, and any consequential change | Roshan | Both agents |
+| Everything in sections 2 to 8: contracts, scheduler, gateway, journal, inbound, recovery, model adapters, MCP connectors, portal, workspace UI, verticals, the reference outside agent, tests and the bake-off | Claude Code | Roshan |
+| Shared contract changes and any consequential change | Claude Code proposes | Roshan approves |
+| The demo and the README's pitch | Roshan | Claude Code drafts |
 
-A consequential change is anything that can cause an outside write, change who may approve, or alter recovery; it needs both agents' review and Roshan's approval. The reference outside agent and the conformance check have different authors on purpose, so neither can hide the other's mistakes.
+A consequential change is anything that can cause an outside write, change who may approve, or alter recovery. With one author, adversarial tests replace the second reviewer: the conformance check is written from the AG-UI spec before the reference agent, and the concurrency and crash-injection tests are written before the scheduler and journal they test.
 
-### Keeping both tracks unblocked
-- Claude Code builds the UI against a fixture server that replays run events from the contract fixtures, so it doesn't wait for the scheduler.
-- Codex builds the scheduler and gateway against fake tools that follow the tool contract, then switches to Claude Code's real connectors for M1.
-- Each agent works on its own branches (`codex/…`, `claude/…`) in small PRs that pass CI, and `CODEOWNERS` routes reviews by path.
+### Keeping the work honest
+- The UI is built against a fixture server that replays run events from the contract fixtures, so it can be tested without the scheduler.
+- The scheduler and gateway are tested against fake tools that follow the tool contract, then switched to the real connectors for M1.
+- Small commits on a working branch, each passing lint, typecheck and tests.
 
 ### Milestones
 
-| Milestone | Around day | Proves |
+| Milestone | Around day (two-agent estimate) | Proves |
 |---|---|---|
 | **M0: contracts** | 1½ | Scaffold done, contracts and fixtures merged, both tracks started |
 | **M1: safe resumption** | 9 | Two cases, one pending approval, another task running, an edited draft and a safe resumption, as an automated test in mock mode. Smith's submit (T-12) waits while Portal runs Lee's claim (T-21). After approval, T-12 resumes only once it reclaims Portal and the chat turn, then reopens the record, refills the approved fields and re-verifies the quote before submitting. A crash injected right after dispatch is reconciled with no second submission. Smith's email (T-13) is then edited into revision 2, an approval of stale revision 1 is rejected, and revision 2 is approved and sent. The chat UI shows it if it's ready. |
 | **M2: full insurance flow** | 14 | Own chats and group chats, inbound dedup and case linking, Phone with a busy line, dependencies, cancellation, receipts from real counts, e2e green in CI |
 | **M3: v0.1** | 18 | Three more verticals, the reference agent passing the AG-UI check, the bake-off table, the README and the 2-minute demo script |
 
-M1 is the schedule check. If it lands more than two days late, the rest gets re-estimated before M2 starts.
+The days assumed two agents in parallel. With one agent, the milestones are ordered checkpoints, and M1 is still the schedule check: the rest gets re-estimated when it lands.
 
 ---
 
@@ -527,20 +526,20 @@ Each stage ends with the app running and all tests passing. Commits stay small. 
 | # | Stage | Owner | Done when | Effort |
 |---|---|---|---|---|
 | 0 | **Scaffold** | Claude Code | Bun workspaces, Biome, tsconfig, Docker Compose with Postgres and Mailpit, CI running lint and typecheck, `CODEOWNERS` | ½ day |
-| 1 | **Contracts (M0)** | Both; Roshan merges | The shared schemas, state machines and fixtures in section 9, with contract tests | 1 day |
-| 2 | **Backend foundation** | Codex | Hono API with `/health`; Drizzle schema and migrations, including cases, inbound messages, tasks, leases, the journal and approval revisions; idempotent insurance seed; users and roles; PGlite test setup; embeddings spike resolved | 2 days |
+| 1 | **Contracts (M0)** | Claude Code; Roshan reviews | The shared schemas, state machines and fixtures in section 9, with contract tests | 1 day |
+| 2 | **Backend foundation** | Claude Code | Hono API with `/health`; Drizzle schema and migrations, including cases, inbound messages, tasks, leases, the journal and approval revisions; idempotent insurance seed; users and roles; PGlite test setup; embeddings spike resolved | 2 days |
 | 3 | **MCP servers and portal** | Claude Code | CRM, email (SMTP to Mailpit), messaging (mock and Twilio transports) and documents servers with seed data; the portal website; Playwright portal tools with screenshots; idempotency keys and reconcile checks for every write tool; each server tested on its own | 4½ days |
-| 4 | **Scheduler, loop and team** | Codex | Model adapters (OpenAI-compatible and mock); streaming loop with argument validation, error results and fallback model; five-agent teams with allowlists and handoff targets; tasks with slots, chat turns and leases; resumption from saved state; dependencies; status, new work, change and cancel; routing in groups; Phone lines and voicemail; run events over SSE; budgets; cost tracking; adapter tests on recorded provider streams | 5½ days |
-| 5 | **Gateway, approvals and recovery** | Codex | Three-way policies with conditions, checked at proposal and again at execution; approvals with immutable revisions and stale rejection; role checks; the write journal and reconciliation; review and classification of tools from added servers; hash-chained audit; concurrency and crash-injection tests; the M1 test | 4 days |
-| 6 | **Inbound, delivery and outside agents** | Codex | Dedup, case linking, the no-action rule and which-case questions; server-set message direction and delivery rules; the AG-UI adapter with one thread per task, and the conformance check | 2 days |
+| 4 | **Scheduler, loop and team** | Claude Code | Model adapters (OpenAI-compatible and mock); streaming loop with argument validation, error results and fallback model; five-agent teams with allowlists and handoff targets; tasks with slots, chat turns and leases; resumption from saved state; dependencies; status, new work, change and cancel; routing in groups; Phone lines and voicemail; run events over SSE; budgets; cost tracking; adapter tests on recorded provider streams | 5½ days |
+| 5 | **Gateway, approvals and recovery** | Claude Code | Three-way policies with conditions, checked at proposal and again at execution; approvals with immutable revisions and stale rejection; role checks; the write journal and reconciliation; review and classification of tools from added servers; hash-chained audit; concurrency and crash-injection tests; the M1 test | 4 days |
+| 6 | **Inbound, delivery and outside agents** | Claude Code | Dedup, case linking, the no-action rule and which-case questions; server-set message direction and delivery rules; the AG-UI adapter with one thread per task, and the conformance check | 2 days |
 | 7 | **Frontend: the AI team in a messaging app** | Claude Code | Sidebar: Lead pinned at the top, Needs you, and every chat with its last message, unread marker and the agent's live status; clicking an agent opens its own chat. **+** starts a group chat (two to six agents plus teammates; rename; edit members). Chat view: bubbles, a NEW divider, @mentions, replies, handoffs, task cards with status and cancel, approval cards with revisions and stale warnings, result cards and the receipt; voice chat in an agent's own chat. Needs you also holds which-case and did-this-go-through questions. The agent's screen slides in while it browses or is on a call (browser, call, customer, activity). Agent profiles, with add an agent or an outside agent and its check results. Admin pages (audit log, connected tools with review and add by URL, branding); role switcher; the customer's phone with texts and browser voice calls | 6½ days |
 | 8 | **Vertical templates** | Claude Code | Healthcare, legal and accounting seeds, labels, five-agent teams and mock scenarios, including the phone and text moments; dropdown swaps everything; the reference outside agent | 2½ days |
-| 9 | **Tests, CI and bake-off** | Claude Code (e2e), Codex (bake-off) | Playwright end-to-end tests of the M1 slice and the insurance flow in mock mode: approvals work, the operator never leaves OpsDeck, and every email, text, call and portal step shows in its chat; GitHub Actions runs lint, typecheck, unit, concurrency and e2e tests (all in mock mode, so CI costs nothing); the bake-off picks the default model and measures the team's overhead against a single agent | 2 days |
-| 10 | **README and demo** | Roshan, with both agents | 30-second pitch built on the before and after (seven tools, one screen), mermaid diagram, screenshots, "add an integration in 10 minutes" guide, decisions doc, LICENSE, NOTICE, 2-minute demo script | 1 day |
+| 9 | **Tests, CI and bake-off** | Claude Code | Playwright end-to-end tests of the M1 slice and the insurance flow in mock mode: approvals work, the operator never leaves OpsDeck, and every email, text, call and portal step shows in its chat; GitHub Actions runs lint, typecheck, unit, concurrency and e2e tests (all in mock mode, so CI costs nothing); the bake-off picks the default model and measures the team's overhead against a single agent | 2 days |
+| 10 | **README and demo** | Roshan, with Claude Code | 30-second pitch built on the before and after (seven tools, one screen), mermaid diagram, screenshots, "add an integration in 10 minutes" guide, decisions doc, LICENSE, NOTICE, 2-minute demo script | 1 day |
 
-Integration and cross-review across the stages add about 1½ days.
+Integration across the stages adds about 1½ days.
 
-**Effort:** about 33 agent-days, up from 25½. The execution contract adds about 7½: the scheduler and its leases, cancellation, draft revisions and execution-time checks, the journal and reconciliation, inbound linking, the AG-UI check, tool review, and coordination between two agents. **Calendar:** about 18 working days (3½ weeks), with Codex and Claude Code each carrying about 16 days in parallel, if the contracts hold. Moving voice (customer calls and voice chat with agents) to v0.2 would save about 2 days of effort, and leaving outside agents for later would save about 2.
+**Effort:** about 33 agent-days, up from 25½. The execution contract adds about 7½: the scheduler and its leases, cancellation, draft revisions and execution-time checks, the journal and reconciliation, inbound linking, the AG-UI check, tool review, and coordination between two agents. **Calendar:** the two-agent plan was about 18 working days. With one agent the stages run in order; M1 sets the real pace. Moving voice (customer calls and voice chat with agents) to v0.2 would save about 2 days of effort, and leaving outside agents for later would save about 2.
 
 ### Definition of done for v0.1
 - `docker compose up` brings up a seeded app at `http://localhost:3000` in a couple of minutes.
@@ -579,16 +578,16 @@ Integration and cross-review across the stages add about 1½ days.
 | The screen gets busy with five agents and many chats | Agents answer only when picked (an @mention, a reply, Lead or the routing call), one-word agent statuses, Needs you pinned at the top, internal steps folded up by default, and messages to the customer styled differently from internal ones |
 | Two agents change the same record at once | Within a chat agents take turns. Across chats, writes wait for approvals bound to exact revisions, and the CRM tools check the record's version before writing, so a stale write fails and the agent re-reads |
 | An outside agent acts beyond our gateway | OpsDeck enforces approvals only for tools it executes. Outside agents must pass the AG-UI check, receive only the tools an admin granted, and start read-only, and approvals they raise themselves are labeled as enforced by them |
-| The two coding agents drift apart | Contracts first, with one person merging contract changes; shared fixtures; path-based reviews; consequential changes reviewed by both agents; and M1 as the schedule check |
+| One author can miss its own mistakes | Contracts first in their own commits; shared fixtures; adversarial tests written before the code they test; Roshan reviews consequential changes; and M1 as the schedule check |
 | Scope creep | v0.2 and later: real phone numbers and staff taking calls in OpsDeck, scheduled routines (such as checking portals so status changes arrive as chats), several agents working at once inside one chat, taking control of an agent's browser (for logins and 2FA), skills recorded from a demonstration, Slack and Teams channels, free-form browser writes, hosted browsers or cloud desktops, real sign-in and SSO, shared hosting for many client companies |
 | IP hygiene | Everything written fresh; no employer material; third-party code credited in `NOTICE` |
 
 ---
 
 ## 12. Before Stage 0
-- [ ] Start Docker Desktop
-- [ ] Choose the personal GitHub account and sign `gh` in with it (`gh auth login`)
-- [ ] Set up Codex and Claude Code on the repo: branch protection on `main`, `CODEOWNERS` matching section 9, and both agents reading this plan before the contracts are written
+- [x] Start Docker (Colima on the build machine: `colima start`)
+- [x] Choose the personal GitHub account and sign `gh` in with it
+- [ ] Once the GitHub repo exists: branch protection on `main` and `CODEOWNERS` matching section 9
 - [ ] By Stage 4 (optional): an OpenRouter account with a few dollars of credit. Development and the bake-off should cost a few dollars at most; mock mode needs no key
 - [ ] Only if you want real texts in the demo: a Twilio account, with A2P 10DLC registration started early
 - [ ] Anytime before the demo (optional): 20 minutes with someone who does the job, to check the seven-tools list and borrow their words for the pitch

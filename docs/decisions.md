@@ -25,8 +25,8 @@ Least privilege and smaller prompts. The agent that reads untrusted email can't 
 **What happens when an approval comes back hours later?**
 Nothing runs inside the approval itself. The task queues, waits until it can claim its agent and its chat's turn again, and rebuilds from saved state: Portal reopens the record and refills the approved fields rather than trusting whatever is on screen. The gateway then re-checks the approval revision, the policy against current data, the approver's role and expiry, journals the write and only then sends it. If something changed, such as the quote, it asks again (decisions 11 and 12).
 
-**How do two coding agents build this without colliding?**
-Shared contracts come first and change only through their own pull requests. Codex owns the scheduler, gateway and recovery; Claude Code owns the UI and connectors; each reviews the other, and any change that can cause an outside write also needs the integration owner (decision 38).
+**Who builds it, and how do you keep one author honest?**
+One coding agent, Claude Code, builds it contracts first: shared schemas change in their own commits before any feature uses them. Adversarial tests are written before the code they test, and any change that can cause an outside write needs a person's review (decision 38).
 
 ---
 
@@ -326,11 +326,11 @@ Shared contracts come first and change only through their own pull requests. Cod
 
 ## Delivery
 
-### 38. Contracts first, then two coding agents in parallel
-**Decision:** Codex builds the scheduler, gateway and recovery, Claude Code builds the workspace UI and connectors, and Roshan integrates. The shared contracts in `packages/shared` are agreed before feature work and change only through contract-only pull requests that Roshan merges. A consequential change, meaning anything that can cause an outside write, change who may approve, or alter recovery, needs review from both agents.
-**Why:** the concurrency and recovery logic is the riskiest code, so it gets one owner and adversarial tests, while the UI and connectors move in parallel against fixtures. Different authors for the reference outside agent and the conformance check catch each other's blind spots. The first milestone, the safe-resumption slice, doubles as the schedule check.
+### 38. Contracts first, one coding agent, adversarial tests
+**Decision:** Claude Code builds everything, with Roshan reviewing. The shared contracts in `packages/shared` come before feature work and change only in contract-only commits. A consequential change, meaning anything that can cause an outside write, change who may approve, or alter recovery, needs Roshan's review. The concurrency and crash-injection tests are written before the scheduler and journal, and the AG-UI conformance check is written from the spec before the reference agent.
+**Why:** the first plan split the work between Codex (scheduler, gateway, recovery) and Claude Code (UI, connectors). Roshan moved it all to one agent on 2026-12-02 so work could start without waiting on a second setup. One author removes merge conflicts and two readings of the same rules, but loses the second reviewer, so tests written first take that role.
 **Alternatives considered:**
-- *One coding agent for everything.* Simpler to coordinate, at nearly twice the calendar time.
-- *Both agents working anywhere.* Merge conflicts, and two interpretations of the same rules.
+- *Two coding agents in parallel.* Roughly half the calendar time, at the cost of coordination and contract churn. Still possible later: the contracts and path layout allow a split.
+- *No contracts, just code.* Faster for a week, then the API, UI, servers and tests drift apart.
 
-**Would change if:** the contracts keep changing after M1. Then one agent takes over integration until they settle.
+**Would change if:** M1 lands far behind schedule. Then splitting work out to a second agent comes back.
