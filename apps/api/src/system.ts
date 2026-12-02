@@ -91,6 +91,7 @@ export async function createSystem(o: SystemOptions) {
         )
       : new MockAdapter({ ...insuranceScripts }));
   const modelName = llm.apiKey ? (llm.model ?? "deepseek/deepseek-v4.1-flash-1017") : "mock";
+  core.mockModel = model.mock;
   const loop = new AgentLoop(core, model, modelName);
   const runner = new Runner(core, loop, o.runner);
 

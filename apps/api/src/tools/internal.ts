@@ -121,6 +121,7 @@ export function registerInternalTools(core: Core) {
         if (!ctx.task.caseId) return { ok: false, text: "This task isn't part of a case.", code: "no_case" };
         const a = args as { status?: string; title?: string };
         const updated = await core.cases.update(ctx.task.caseId, { status: a.status, title: a.title });
+        if (updated.status === "closed") await core.receipts.issue(updated.id);
         return {
           ok: true,
           text: `Case ${updated.id} is ${updated.status}.`,

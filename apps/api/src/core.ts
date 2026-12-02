@@ -8,6 +8,7 @@ import { Cases } from "./harness/cases";
 import { Chats } from "./harness/chats";
 import { EventBus } from "./harness/events";
 import { NeedsYou } from "./harness/needs-you";
+import { Receipts } from "./harness/receipts";
 import { Scheduler } from "./harness/scheduler";
 import type { Clock } from "./lib/clock";
 import { TxRunner } from "./lib/tx";
@@ -37,6 +38,9 @@ export class Core {
   readonly journal: Journal;
   readonly gateway: Gateway;
   readonly lookups: PolicyLookups;
+  readonly receipts: Receipts;
+  /** Set by the system once the model is known: receipts mark mock-mode costs as illustrative. */
+  mockModel = true;
 
   constructor(d: CoreDeps) {
     this.db = d.db;
@@ -84,6 +88,15 @@ export class Core {
     });
     this.scheduler.hooks.onCancelled = (c, taskId) =>
       this.approvals.invalidateForTask(c, taskId, "task_cancelled", "the task was cancelled");
+    this.receipts = new Receipts(
+      d.db,
+      this.txr,
+      d.clock,
+      this.chats,
+      this.tools,
+      d.vertical.labels.portal,
+      () => this.mockModel,
+    );
     registerInternalTools(this);
   }
 }

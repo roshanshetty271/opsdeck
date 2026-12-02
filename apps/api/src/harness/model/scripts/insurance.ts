@@ -129,11 +129,29 @@ const intake: MockScript = (req) => {
   const brief = userText(m);
   if (/renew/i.test(brief)) {
     if (!called(m, "list_open_items")) return { toolCalls: [{ name: "list_open_items", args: {} }] };
+    const found = (lastResult(m, "list_open_items") ?? "")
+      .split("\n")
+      .map((l) => l.replace(/^OI-\d+: /, ""))
+      .join("; ");
+    if (/draft|remind/i.test(brief) && !called(m, "handoff"))
+      return {
+        text: `Two policies renew next month: Priya Patel (P-1003, January 10) and Diego Alvarez (P-1004, January 22). Comms, over to you for the reminders.`,
+        toolCalls: [
+          {
+            name: "handoff",
+            args: {
+              to: "comms",
+              title: "Draft renewal reminders",
+              brief:
+                "Draft renewal reminder emails for Priya Patel (P-1003, renews January 10) and Diego Alvarez (P-1004, renews January 22). Drafts only; don't send.",
+            },
+          },
+        ],
+      };
     return {
-      text: `Renewing next month: ${lastResult(m, "list_open_items")
-        ?.split("\n")
-        .map((l) => l.replace(/^OI-\d+: /, ""))
-        .join("; ")}`,
+      text: called(m, "handoff")
+        ? "Comms drafted both reminders for review."
+        : `Renewing next month: ${found}`,
     };
   }
   const name =

@@ -42,6 +42,13 @@ export class AgentLoop {
       await this.finishCancelled(task);
       return "stop";
     }
+
+    // 1. Tool calls from an earlier turn that still have no result (approval, person, crash).
+    // They come first: providers require each tool call to be followed directly by its result.
+    const unresolved = await this.unresolvedCalls(task);
+    if (unresolved.length) return this.runCalls(ctx, unresolved);
+
+    // 2. A change from staff, then children that finished since the last step.
     if (row.pendingChange) {
       await core.txr.run(async (c) => {
         await core.chats.post(
@@ -59,12 +66,6 @@ export class AgentLoop {
         await c.tx.update(tasks).set({ pendingChange: null }).where(eq(tasks.id, task.id));
       });
     }
-
-    // 1. Tool calls from an earlier turn that still have no result (approval, person, crash).
-    const unresolved = await this.unresolvedCalls(task);
-    if (unresolved.length) return this.runCalls(ctx, unresolved);
-
-    // 2. Children that finished since the last step report back.
     await this.reportChildren(task);
 
     // 3. One model call.
