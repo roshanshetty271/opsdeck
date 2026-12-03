@@ -318,6 +318,11 @@ export class Integrations {
       protection: isWriteRisk(r.risk) ? r.protection : null,
     };
     const problems = validatePolicy(policy);
+    // PLAN section 5: of the tools an admin adds, only a reviewed read runs on its own.
+    if (policy.mode === "auto" && policy.risk !== "read")
+      problems.push(
+        `${tool}: only a read tool can run on its own; a ${policy.risk} tool must ask first or be blocked`,
+      );
     if (problems.length) return { ok: false as const, code: "invalid", error: problems.join("; ") };
     const team = await this.core.db.select().from(agents);
     const unknown = r.agentIds.filter((id) => !team.some((a) => a.id === id));

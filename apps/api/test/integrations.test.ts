@@ -179,6 +179,13 @@ describe("reviewing a tool", () => {
         })
       ).status,
     ).toBe(422);
+    const reviewedWriteAuto = await as("u-devon", "PUT", "/admin/tools/create_storm_alert", {
+      risk: "write",
+      mode: "auto",
+      protection: "idempotent",
+    });
+    expect(reviewedWriteAuto.status).toBe(422);
+    expect(((await reviewedWriteAuto.json()) as { error: string }).error).toMatch(/only a read tool/);
     expect((await policy("create_storm_alert"))!.reviewStatus).toBe("unreviewed");
   });
 
