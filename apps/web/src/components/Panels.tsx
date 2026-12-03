@@ -8,6 +8,7 @@ import {
   Link2,
   Mail,
   MessageSquareText,
+  Phone,
   SearchCheck,
   ShieldAlert,
   ShieldCheck,
@@ -19,6 +20,7 @@ import { api } from "../lib/api";
 import { cx, since, time } from "../lib/format";
 import { openChat, useStore } from "../lib/store";
 import { AgentAvatar, UserAvatar } from "./Avatar";
+import { PhoneCall } from "./Voice";
 
 /** Scroll the chat to an approval card and flash it, once the chat has rendered. */
 function revealApproval(approvalId: string, tries = 20) {
@@ -395,7 +397,7 @@ export function CustomerPhone({ onClose }: { onClose: () => void }) {
     [],
   );
   const [who, setWho] = useState("CU-1002");
-  const [mode, setMode] = useState<"text" | "email">("text");
+  const [mode, setMode] = useState<"text" | "call" | "email">("text");
   const [texts, setTexts] = useState<{ id: string; direction: "in" | "out"; body: string; at: string }[]>([]);
   const [draft, setDraft] = useState("");
   const [subject, setSubject] = useState("");
@@ -423,7 +425,7 @@ export function CustomerPhone({ onClose }: { onClose: () => void }) {
 
   return (
     <div
-      className="slide-in fixed right-6 bottom-6 z-30 h-[640px] w-[330px] rounded-[48px] bg-gradient-to-b from-stone-800 to-stone-950 p-[10px] shadow-pop ring-1 ring-black/40"
+      className="slide-in fixed right-6 bottom-6 z-30 h-[min(640px,calc(100dvh-48px))] w-[330px] rounded-[48px] bg-gradient-to-b from-stone-800 to-stone-950 p-[10px] shadow-pop ring-1 ring-black/40"
       role="dialog"
       aria-label="Customer's phone (demo)"
     >
@@ -460,7 +462,7 @@ export function CustomerPhone({ onClose }: { onClose: () => void }) {
             <span className="pointer-events-none absolute right-0 text-[9px] text-faint">▼</span>
           </div>
           <div className="mt-1 flex w-full rounded-lg bg-stone-100 p-0.5 text-[11.5px]">
-            {(["text", "email"] as const).map((m) => (
+            {(["text", "call", "email"] as const).map((m) => (
               <button
                 key={m}
                 type="button"
@@ -470,8 +472,14 @@ export function CustomerPhone({ onClose }: { onClose: () => void }) {
                   mode === m ? "bg-white font-medium shadow-card" : "text-muted",
                 )}
               >
-                {m === "text" ? <MessageSquareText size={12} /> : <Mail size={12} />}
-                {m === "text" ? "Messages" : "Email the agency"}
+                {m === "text" ? (
+                  <MessageSquareText size={12} />
+                ) : m === "call" ? (
+                  <Phone size={12} />
+                ) : (
+                  <Mail size={12} />
+                )}
+                {m === "text" ? "Messages" : m === "call" ? "Call" : "Email"}
               </button>
             ))}
           </div>
@@ -484,7 +492,12 @@ export function CustomerPhone({ onClose }: { onClose: () => void }) {
             <X size={13} />
           </button>
         </div>
-        <div className="flex-1 space-y-1.5 overflow-y-auto px-3 py-3">
+        {mode === "call" && c && (
+          <div className="min-h-0 flex-1">
+            <PhoneCall customer={c} />
+          </div>
+        )}
+        <div className={cx("flex-1 space-y-1.5 overflow-y-auto px-3 py-3", mode === "call" && "hidden")}>
           {mode === "text" ? (
             texts.length ? (
               texts.map((t) => (
@@ -527,7 +540,7 @@ export function CustomerPhone({ onClose }: { onClose: () => void }) {
             </div>
           )}
         </div>
-        <div className="flex items-end gap-1.5 px-2.5 pt-1.5 pb-6">
+        <div className={cx("flex items-end gap-1.5 px-2.5 pt-1.5 pb-6", mode === "call" && "hidden")}>
           <textarea
             rows={mode === "email" ? 4 : 1}
             value={draft}

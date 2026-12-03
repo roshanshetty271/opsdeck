@@ -169,9 +169,41 @@ export class Ingest {
     return msg;
   }
 
-  private async openCase(m: InboundMessage, cust: Customer, inboundId: number) {
+  /**
+   * A live call: deduplicate, then join the caller's newest open case or open one. A caller can't
+   * wait on a "which case?" question, so several open cases join the newest and Phone asks.
+   * Returns null for a duplicate (a provider retrying its webhook).
+   */
+  async callCase(m: InboundMessage) {
     const { core } = this;
-    const owner = m.channel === "call" ? "phone" : "lead";
+    const [row] = await core.db
+      .insert(inboundMessages)
+      .values({
+        channel: m.channel,
+        sourceId: m.sourceId,
+        fromAddress: m.from,
+        toAddress: m.to,
+        subject: m.subject,
+        body: m.body,
+        inReplyTo: m.inReplyTo,
+        references: m.references,
+        receivedAt: m.receivedAt,
+        raw: m,
+      })
+      .onConflictDoNothing()
+      .returning();
+    if (!row) return null;
+    const cust = await this.customer(m.from);
+    const open = await core.cases.openFor(cust.id);
+    const kase = open[0] ?? (await this.openCase(m, cust, row.id, false));
+    if (open[0]) await this.postCustomer(kase, m, cust, row.id, "call");
+    return { kase, customer: cust };
+  }
+
+  private async openCase(m: InboundMessage, cust: Customer, inboundId: number, withTask = true) {
+    const { core } = this;
+    // Lead owns every case, calls included: Phone takes the call, Lead wraps the case up after.
+    const owner = "lead";
     const title = `${cust.name.split(" ").at(-1)}: ${topic(m.subject || m.body)}`;
     const kase = await core.cases.open({
       title,
@@ -180,7 +212,8 @@ export class Ingest {
       agentIds: [],
       deadlineMs: core.clock.now() + 4 * 60 * 60 * 1000,
     });
-    await this.postCustomer(kase, m, cust, inboundId, "needs_action");
+    await this.postCustomer(kase, m, cust, inboundId, withTask ? "needs_action" : "call");
+    if (!withTask) return kase;
     await core.scheduler.createTask({
       agentId: owner,
       chatId: kase.chatId,
@@ -190,18 +223,17 @@ export class Ingest {
       brief: `New ${m.channel === "email" ? "email" : m.channel} from ${cust.name} (${cust.id}): "${m.body}"`,
     });
     // Lead posts a short briefing in its own chat, like a chief of staff.
-    if (owner === "lead")
-      await core.chats.post({
-        chatId: "dm-lead",
-        author: { kind: "agent", id: "lead" },
-        origin: "agent",
-        parts: [
-          {
-            type: "text",
-            text: `New ${m.channel} from ${cust.name}: "${clip(m.body, 120)}". I opened ${kase.id} with a 4-hour deadline.`,
-          },
-        ],
-      });
+    await core.chats.post({
+      chatId: "dm-lead",
+      author: { kind: "agent", id: "lead" },
+      origin: "agent",
+      parts: [
+        {
+          type: "text",
+          text: `New ${m.channel} from ${cust.name}: "${clip(m.body, 120)}". I opened ${kase.id} with a 4-hour deadline.`,
+        },
+      ],
+    });
     return kase;
   }
 

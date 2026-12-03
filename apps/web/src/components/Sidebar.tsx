@@ -22,7 +22,11 @@ function preview(m: Message | undefined, agentName: (id: string) => string): str
   else if (p?.type === "handoff") text = `handed off: ${p.brief}`;
   else if (p?.type === "approval_card") text = "asked for approval";
   else if (p?.type === "task_card") text = `task ${p.taskId}`;
-  else if (p?.type === "delivery") text = `${p.channel === "email" ? "emailed" : "texted"} ${p.to}`;
+  else if (p?.type === "delivery")
+    text =
+      p.channel === "call"
+        ? `on the call: ${p.body}`
+        : `${p.channel === "email" ? "emailed" : "texted"} ${p.to}`;
   else if (p?.type === "receipt") text = "closed the case";
   else if (p?.type === "screenshot") text = p.caption;
   return `${who ? `${who}: ` : ""}${text}`.replace(/\s+/g, " ");

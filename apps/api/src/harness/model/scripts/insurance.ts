@@ -1,3 +1,4 @@
+import { clip } from "../../../lib/text";
 import { called, lastResult, type MockScript, type MockTurn, userText } from "../mock";
 import type { ChatMsg } from "../types";
 
@@ -69,7 +70,9 @@ function named(s: string): Contact | null {
 const said = (s: string) => s.match(/New (?:email|text|sms|call) from [^"\n]*?: "([\s\S]*?)"(?=\n|$)/)?.[1];
 
 const isClaim = (s: string) =>
-  /\bclaim\b|accident|collision|crash|rear-?ended|hit (me|my)|fender|totaled|vandali[sz]|stolen/i.test(s);
+  /\bclaim\b|accident|collision|crash|rear-?ended|hit (me|my)|backed into|dent(ed)?\b|fender|totaled|vandali[sz]|stolen/i.test(
+    s,
+  );
 
 /** A claim description in the customer's words, without the greeting and the sign-off. */
 function lossDescription(words: string) {
@@ -131,6 +134,24 @@ const lead: MockScript = (req) => {
         ? `${name}'s step was rejected ("${rejected}"), so I stopped the plan. Nothing went out to ${first}, and the case stays open for a person.`
         : `${name}'s task ${state} (${reason}), so I stopped the plan. Nothing else went out to ${first}, and the case stays open for a person.`,
     };
+  }
+
+  // A call came in and Phone took it. Once Phone (and whatever it handed off) is done, note the
+  // call on the customer's record and close the case, unless part of the follow-up didn't happen.
+  if (/^Incoming call from/.test(firstLine(brief))) {
+    const phoneDone = up.match(/^T-\d+ \(phone\) done: (.*)$/m)?.[1]?.split(" {")[0];
+    if (!phoneDone) return { text: "Phone is on the call. I'll wrap up when it's done." };
+    if (/didn't all go through/.test(phoneDone))
+      return {
+        text: `Part of the follow-up from ${who?.first ?? "the"} call didn't happen, so the case stays open for a person.`,
+      };
+    if (!called(m, "add_note") && who?.id)
+      return {
+        toolCalls: [{ name: "add_note", args: { customer_id: who.id, text: `Phone call. ${phoneDone}` } }],
+      };
+    if (!called(m, "update_case"))
+      return { toolCalls: [{ name: "update_case", args: { status: "closed" } }] };
+    return { text: `Wrapped up the call with ${who?.first ?? "the caller"}: ${phoneDone}` };
   }
 
   // "Did that go through?": answer from where the case's work stands, and tell the customer.
@@ -555,9 +576,127 @@ const comms: MockScript = (req) => {
   return { text: /^(rejected|error)/.test(res) ? `Not sent: ${res}` : `Sent ${first} the email.` };
 };
 
+/** What the caller has said so far, oldest first (the call channel prefixes it "Caller:"). */
+const callerLines = (m: ChatMsg[]) =>
+  m
+    .filter((x): x is Extract<ChatMsg, { role: "user" }> => x.role === "user")
+    .flatMap((x) => x.content.split("\n"))
+    .filter((l) => l.startsWith("Caller: "))
+    .map((l) => l.slice(8).trim());
+
 const phone: MockScript = (req) => {
-  const brief = userText(req.messages);
-  return { text: `Noted: ${firstLine(brief)}` };
+  const m = req.messages;
+  const brief = userText(m);
+  if (!/Live call from/.test(brief)) return { text: `Noted: ${firstLine(brief)}` };
+  const who = contact(brief);
+  const first = who?.first ?? "there";
+  const up = updates(m);
+  const heard = callerLines(m);
+  const last = heard.at(-1) ?? "";
+  const handed = m.some((x) => x.role === "assistant" && x.toolCalls?.some((c) => c.name === "handoff"));
+
+  // The call is over: sum it up, then report what the teammates did once they're done.
+  if (/The call dropped|The caller hung up/.test(brief)) {
+    if (up) {
+      const claim = claimNo(up);
+      const stopped = [...up.matchAll(/^T-\d+ \((\w+)\) (?:failed|cancelled): (.*)$/gm)].map(
+        ([, agent, why]) =>
+          `${agent === "comms" ? "the text to the customer" : `${agent}'s step`} didn't happen (${clip(
+            why!
+              .split(" {")[0]!
+              .replace(/^.*?\): /, "")
+              .replace(/^Blocked by policy: /, "")
+              .replace(/\. Don't retry.*$/, ""),
+            110,
+          )})`,
+      );
+      if (stopped.length)
+        return {
+          text: `Follow-up from the call didn't all go through: ${claim ? `claim ${claim} is filed, but ` : ""}${stopped.join("; ")}. A person needs to finish it.`,
+        };
+      return {
+        text: `Follow-up from the call is done${claim ? `: claim ${claim} is filed and ${first} has the number by text` : ""}.`,
+      };
+    }
+    return {
+      text: handed
+        ? `Call with ${who?.name ?? "the caller"} ended. ${heard.length ? `They said: "${clip(heard.join(" "), 160)}". ` : ""}The follow-up is with the team.`
+        : `Call with ${who?.name ?? "the caller"} ended${heard.length ? `. They said: "${clip(heard.join(" "), 160)}"` : " before they said anything"}. Nothing to follow up.`,
+    };
+  }
+
+  // Look the caller up before greeting them by name: a number alone isn't proof of who's calling.
+  if (!who) {
+    if (!heard.length)
+      return { text: "Thanks for calling. I don't recognize this number. Who am I speaking with?" };
+    return {
+      text: "Thanks. I can't match you to a policy on this line, so I'll have someone call you back to verify. Is this the best number?",
+    };
+  }
+  if (!called(m, "get_customer"))
+    return { toolCalls: [{ name: "get_customer", args: { customer_id: who.id } }] };
+  // Right after its own handoffs Phone has already said what happens next: wait for the caller.
+  const lastTurn = m.findLast((x) => x.role === "assistant");
+  if (
+    m.at(-1)?.role === "tool" &&
+    lastTurn?.role === "assistant" &&
+    lastTurn.toolCalls?.some((c) => c.name === "handoff")
+  )
+    return {};
+  const record = lastResult(m, "get_customer") ?? "";
+  const pol = policyId(record);
+  if (!heard.length)
+    return {
+      text: `Hi ${first}, thanks for calling. I can see your ${pol ? `policy ${pol}` : "account"}. How can I help today?`,
+    };
+
+  // A claim: take the facts, hand it to Portal and Comms, and promise only a text.
+  const claimWords = heard.filter(isClaim);
+  if (claimWords.length && !handed) {
+    if (!pol)
+      return {
+        text: `I'm sorry to hear that, ${first}. I can't find a policy to file it on, so a teammate will call you back to sort it out.`,
+      };
+    const told = heard.join(" ").replace(/\s+/g, " ").trim();
+    const tell = who.phone
+      ? `Text ${who.name} at ${who.phone} the claim number from Portal's result, and say an adjuster will be in touch.`
+      : null;
+    return {
+      text: `I'm sorry to hear that, ${first}. I've passed it to our claims team. A person checks it before it's filed, and ${tell ? "you'll get a text with your claim number" : "we'll be in touch with your claim number"} once it is. Is there anything else?`,
+      toolCalls: [
+        {
+          name: "handoff",
+          args: {
+            to: "portal",
+            title: `File ${who.last}'s claim on ${pol}`,
+            brief: `File a claim on policy ${pol} for ${who.name}, reported by phone. What they told us: "${told}"`,
+          },
+        },
+        ...(tell
+          ? [
+              {
+                name: "handoff",
+                args: {
+                  to: "comms",
+                  title: `Text ${who.last} the claim number`,
+                  depends_on: ["portal"],
+                  brief: tell,
+                },
+              },
+            ]
+          : []),
+      ],
+    };
+  }
+  if (/\b(no|nope|that'?s (it|all)|nothing else|thanks|thank you|bye|goodbye)\b/i.test(last))
+    return { text: `You're welcome, ${first}. Take care, and goodbye.` };
+  if (claimWords.length)
+    return {
+      text: "Thanks. If you think of anything else, reply to our text and the team will see it. Anything else for now?",
+    };
+  return {
+    text: "I can help with a claim or questions about your policy. What's going on?",
+  };
 };
 
 export const insuranceScripts: Record<string, MockScript> = {

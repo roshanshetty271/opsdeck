@@ -8,7 +8,7 @@ import { HEARTBEAT_EVERY_MS } from "./scheduler";
 
 const LABELS: Record<string, string> = {
   portal: "Browsing",
-  phone: "On a call",
+  phone: "Working",
   comms: "Writing",
   intake: "Researching",
   lead: "Planning",
@@ -116,14 +116,16 @@ export class Runner {
       .where(and(eq(tasks.agentId, agentId), inArray(tasks.state, ["running", "waiting"])));
     const running = rows.find((r) => r.state === "running");
     const waiting = rows.find((r) => r.state === "waiting");
-    const status = running
-      ? a?.role === "phone" && running.title.toLowerCase().includes("call")
-        ? "on_call"
-        : "working"
-      : waiting
-        ? "waiting"
-        : "idle";
-    const label = running ? (LABELS[a?.role ?? ""] ?? "Working") : waiting ? "Waiting" : "Idle";
+    // Between a caller's sentences Phone's task waits for them, but Phone is still on the call.
+    const onCall = core.callHooks?.onCall(agentId) ?? false;
+    const status = onCall ? "on_call" : running ? "working" : waiting ? "waiting" : "idle";
+    const label = onCall
+      ? "On a call"
+      : running
+        ? (LABELS[a?.role ?? ""] ?? "Working")
+        : waiting
+          ? "Waiting"
+          : "Idle";
     await core.bus.publish([
       { type: "agent.status", agentId, status, taskId: running?.id ?? waiting?.id ?? null, label },
     ]);
