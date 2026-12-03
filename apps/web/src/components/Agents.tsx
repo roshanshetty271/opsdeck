@@ -32,6 +32,7 @@ const MODE: Record<string, { cls: string; label: string }> = {
   approve: { cls: "bg-amber-50 text-amber-800 ring-amber-200/70", label: "Asks first" },
   block: { cls: "bg-red-50 text-red-700 ring-red-200/70", label: "Blocked" },
 };
+const DOT: Record<string, string> = { auto: "bg-emerald-500", approve: "bg-amber-400", block: "bg-red-500" };
 const ROLE_LABEL: Record<string, string> = {
   lead: "Lead",
   intake: "Intake",
@@ -146,7 +147,7 @@ export function CheckResults({ check }: { check: AguiCheck }) {
             {check.passed
               ? "It can use OpsDeck's tools through the gateway. It starts with read-only ones."
               : "It can chat, but it gets no tools until it passes."}{" "}
-            Checked {ago(check.checkedAt)}.
+            Checked {ago(check.checkedAt) === "now" ? "just now" : `${ago(check.checkedAt)} ago`}.
           </div>
         </div>
         <span className="shrink-0 rounded-md bg-white/80 px-2 py-0.5 text-[11px] text-ink-soft ring-1 ring-line ring-inset">
@@ -520,7 +521,6 @@ function EditProfile({ agent, tools, onDone }: { agent: AgentRow; tools: ToolRow
                   .filter((t) => t.server === s)
                   .map((t) => {
                     const on = f.tools.includes(t.name);
-                    const mode = MODE[t.policy?.mode ?? "approve"]!;
                     return (
                       <label
                         key={t.name}
@@ -537,7 +537,12 @@ function EditProfile({ agent, tools, onDone }: { agent: AgentRow; tools: ToolRow
                           className="accent-ink"
                         />
                         <span className="min-w-0 flex-1 truncate font-mono">{t.name}</span>
-                        <span className={cx("h-1.5 w-1.5 shrink-0 rounded-full", mode.cls.split(" ")[0])} />
+                        <span
+                          className={cx(
+                            "h-1.5 w-1.5 shrink-0 rounded-full",
+                            DOT[t.policy?.mode ?? "approve"],
+                          )}
+                        />
                       </label>
                     );
                   })}
@@ -674,7 +679,7 @@ function Profile({ agent, tools, admin }: { agent: AgentRow; tools: ToolRow[]; a
             <div className="mt-2 flex flex-wrap gap-3 text-[11.5px] text-muted">
               {Object.entries(MODE).map(([k, m]) => (
                 <span key={k} className="inline-flex items-center gap-1">
-                  <span className={cx("h-2 w-2 rounded-full ring-1 ring-inset", m.cls)} /> {m.label}
+                  <span className={cx("h-2 w-2 rounded-full", DOT[k])} /> {m.label}
                 </span>
               ))}
             </div>
