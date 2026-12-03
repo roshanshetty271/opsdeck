@@ -19,5 +19,29 @@ services:
     image: axllent/mailpit:v1.34.1
     ports: ["127.0.0.1:1025:1025", "127.0.0.1:8025:8025"]
 
+  # The whole app: `docker compose up` (or `up --build` after pulling changes). With no key it
+  # runs in mock mode. `bun run db:up` starts only Postgres and Mailpit, for `bun run dev`.
+  app:
+    build: .
+    depends_on:
+      postgres: { condition: service_healthy }
+      mailpit: { condition: service_started }
+    environment:
+      # Use a URL-safe password (letters, digits) in .env, since it's part of this URL.
+      DATABASE_URL: postgres://opsdeck:${POSTGRES_PASSWORD:-change-me-local-only}@postgres:5432/opsdeck
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      MAILPIT_API: http://mailpit:8025
+      OPSDECK_VERTICAL: ${OPSDECK_VERTICAL:-insurance}
+      OPSDECK_TIMEZONE: ${OPSDECK_TIMEZONE:-}
+      OPSDECK_LLM_API_KEY: ${OPSDECK_LLM_API_KEY:-}
+      OPSDECK_LLM_BASE_URL: ${OPSDECK_LLM_BASE_URL:-}
+      OPSDECK_LLM_MODEL: ${OPSDECK_LLM_MODEL:-}
+      OPSDECK_LLM_FALLBACK_MODEL: ${OPSDECK_LLM_FALLBACK_MODEL:-}
+      OPSDECK_LLM_PRICE_INPUT: ${OPSDECK_LLM_PRICE_INPUT:-}
+      OPSDECK_LLM_PRICE_OUTPUT: ${OPSDECK_LLM_PRICE_OUTPUT:-}
+    # 3000: OpsDeck. 4100: the fake carrier portal the Portal agent browses, to watch it yourself.
+    ports: ["127.0.0.1:3000:3000", "127.0.0.1:4100:4100"]
+
 volumes:
   pgdata:
