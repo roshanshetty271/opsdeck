@@ -1,5 +1,6 @@
 import { RefreshCw, Unplug } from "lucide-react";
 import { useEffect, useState } from "react";
+import { AgentsView } from "./components/Agents";
 import { BrandMark } from "./components/Avatar";
 import { ChatView } from "./components/ChatView";
 import { AuditView, CustomerPhone, NeedsYouPanel, NewGroup, ToolsView } from "./components/Panels";
@@ -80,6 +81,7 @@ export function App() {
         {view === "chat" && <ChatView />}
         {view === "audit" && <AuditView />}
         {view === "tools" && <ToolsView />}
+        {view === "agents" && <AgentsView />}
       </main>
       {modal === "group" && <NewGroup onClose={() => setModal(null)} />}
       {modal === "needs" && <NeedsYouPanel onClose={() => setModal(null)} />}

@@ -1,9 +1,12 @@
 import type { Vertical } from "@opsdeck/verticals";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { Db } from "./client";
 import { agents, chatMembers, chats, settings, toolPolicies, users } from "./schema";
 
 export const directChatId = (agentId: string) => `dm-${agentId}`;
+
+/** Settings key: seeded agents an admin has edited. The seed leaves their profiles alone. */
+export const CUSTOMIZED_KEY = "agents.customized";
 
 /**
  * Idempotent: safe to run on every boot. Seeds OpsDeck's own tables only; each outside system
@@ -27,6 +30,9 @@ export async function seed(db: Db, v: Vertical) {
         .onConflictDoUpdate({ target: users.id, set: { name: u.name, role: u.role } });
     }
 
+    // Agents an admin has edited keep their profile; the rest follow the vertical's definition.
+    const [cust] = await tx.select().from(settings).where(eq(settings.key, CUSTOMIZED_KEY));
+    const customized = new Set((cust?.value as string[] | undefined) ?? []);
     for (const a of v.agents) {
       const row = {
         id: a.id,
@@ -43,7 +49,8 @@ export async function seed(db: Db, v: Vertical) {
         pinned: a.pinned,
         agui: a.agui,
       };
-      await tx.insert(agents).values(row).onConflictDoUpdate({ target: agents.id, set: row });
+      if (customized.has(a.id)) await tx.insert(agents).values(row).onConflictDoNothing();
+      else await tx.insert(agents).values(row).onConflictDoUpdate({ target: agents.id, set: row });
 
       const chatId = directChatId(a.id);
       await tx.insert(chats).values({ id: chatId, kind: "direct", title: a.name }).onConflictDoNothing();

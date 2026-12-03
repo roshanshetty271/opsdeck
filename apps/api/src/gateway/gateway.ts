@@ -1,8 +1,10 @@
 import {
+  type Agent,
   type Approval,
   type InvalidationReason,
   idempotencyKey,
   isWriteRisk,
+  outsideChatOnly,
   payloadHash,
   ReconcileOutcome,
   type Role,
@@ -113,8 +115,11 @@ export class Gateway {
     }
 
     // Allowlist, including a handoff's target (rule 10).
-    const allowed =
-      call.name === "handoff"
+    // An outside agent that hasn't passed the AG-UI check gets chat only, whatever its allowlist says.
+    const chatOnly = outsideChatOnly(agent as unknown as Pick<Agent, "role" | "agui">);
+    const allowed = chatOnly
+      ? false
+      : call.name === "handoff"
         ? agent.handoffTargets.includes(String(args.to))
         : agent.tools.includes(call.name);
     if (!allowed) {
@@ -122,7 +127,9 @@ export class Gateway {
       const why =
         call.name === "handoff"
           ? `You can't hand work to "${String(args.to)}". You can hand off to: ${agent.handoffTargets.join(", ") || "nobody"}.`
-          : `${call.name} isn't one of your tools.`;
+          : chatOnly
+            ? "You haven't passed OpsDeck's AG-UI check, so you can chat but not use tools."
+            : `${call.name} isn't one of your tools.`;
       return result(call, "denied", why);
     }
 

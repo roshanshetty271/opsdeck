@@ -3,7 +3,10 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import {
+  AddAgent,
+  AddOutsideAgent,
   Agent,
+  AgentPatch,
   Approval,
   ApprovalDecision,
   ApprovalRevision,
@@ -18,6 +21,7 @@ import {
   journalMachine,
   Message,
   mayHandOff,
+  outsideChatOnly,
   payloadHash,
   RunEvent,
   replyAddress,
@@ -163,5 +167,44 @@ describe("rules", () => {
   it("roles are ordered", () => {
     expect(roleAtLeast("admin", "approver")).toBe(true);
     expect(roleAtLeast("operator", "approver")).toBe(false);
+  });
+});
+
+describe("outside agents", () => {
+  const base = { role: "outside" as const };
+  const check = (passed: boolean) => ({
+    checkedAt: "2026-12-02T00:00:00.000Z",
+    passed,
+    continuation: "replay" as const,
+    items: [],
+  });
+  it("get chat only until they pass the AG-UI check", () => {
+    expect(outsideChatOnly({ ...base, agui: null })).toBe(false); // not connected over AG-UI
+    expect(outsideChatOnly({ ...base, agui: { endpoint: "http://x.test/agent", check: null } })).toBe(true);
+    expect(outsideChatOnly({ ...base, agui: { endpoint: "http://x.test/agent", check: check(false) } })).toBe(
+      true,
+    );
+    expect(outsideChatOnly({ ...base, agui: { endpoint: "http://x.test/agent", check: check(true) } })).toBe(
+      false,
+    );
+    expect(outsideChatOnly({ role: "comms", agui: null })).toBe(false);
+  });
+  it("validates add and edit requests", () => {
+    expect(
+      AddOutsideAgent.parse({ name: "Echo", endpoint: "http://localhost:4300/agent" }).avatar,
+    ).toBeTruthy();
+    expect(AddOutsideAgent.safeParse({ name: "Echo", endpoint: "not a url" }).success).toBe(false);
+    expect(
+      AddAgent.safeParse({
+        name: "X",
+        role: "lead",
+        job: "j",
+        avatar: "a",
+        color: "#000000",
+        instructions: "i",
+      }).success,
+    ).toBe(false);
+    expect(AgentPatch.safeParse({ handoffTargets: ["Not A Slug"] }).success).toBe(false);
+    expect(AgentPatch.parse({ model: null })).toEqual({ model: null });
   });
 });

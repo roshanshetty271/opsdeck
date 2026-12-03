@@ -6,6 +6,7 @@ import { agents, approvals, runs, tasks, toolExecutions, toolPolicies } from "..
 import type { CallCtx } from "../gateway/gateway";
 import { iso } from "../lib/clock";
 import { type AgentRow, systemPrompt, taskMessages, toolSchemas } from "./context";
+import { AguiAdapter } from "./model/agui";
 import type { ModelAdapter } from "./model/types";
 
 export const STEP_BUDGET = 25;
@@ -23,11 +24,24 @@ const DELIVERY_TOOLS: Record<string, "email" | "text"> = { send_email: "email", 
  * can run on any worker after any wait or restart.
  */
 export class AgentLoop {
+  private outside = new Map<string, AguiAdapter>();
+
   constructor(
     private core: Core,
     private model: ModelAdapter,
     private modelName: string,
   ) {}
+
+  /** An outside agent is reached over AG-UI; every other agent uses the configured model. */
+  private adapterFor(agent: AgentRow): ModelAdapter {
+    const agui = agent.agui as { endpoint?: string } | null;
+    if (agent.role !== "outside" || !agui?.endpoint) return this.model;
+    const known = this.outside.get(agui.endpoint);
+    if (known) return known;
+    const a = new AguiAdapter(agui.endpoint);
+    this.outside.set(agui.endpoint, a);
+    return a;
+  }
 
   private async agent(id: string): Promise<AgentRow> {
     const [a] = await this.core.db.select().from(agents).where(eq(agents.id, id));
@@ -80,7 +94,7 @@ export class AgentLoop {
     const agent = await this.agent(task.agentId);
     const team = await core.db.select().from(agents);
     const draftId = crypto.randomUUID();
-    const res = await this.model.complete({
+    const res = await this.adapterFor(agent).complete({
       model: agent.model ?? this.modelName,
       system: systemPrompt(core, agent, team),
       messages: await taskMessages(core, task),

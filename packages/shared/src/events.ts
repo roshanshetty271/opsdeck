@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { AgentStatus } from "./agents";
+import { Agent, AgentStatus } from "./agents";
 import { Approval, ApprovalRevision } from "./approvals";
 import { Case } from "./cases";
 import { Chat } from "./chats";
@@ -18,6 +18,8 @@ const base = { seq: z.number().int().nonnegative(), at: Timestamp };
 
 export const RunEvent = z.discriminatedUnion("type", [
   z.object({ ...base, type: z.literal("chat.upserted"), chat: Chat }),
+  /** An agent was added or its profile, tools or AG-UI check changed. */
+  z.object({ ...base, type: z.literal("agent.upserted"), agent: Agent }),
   z.object({ ...base, type: z.literal("message.created"), message: Message }),
   /** Streaming text for a message being written; the final text arrives as message.created. */
   z.object({

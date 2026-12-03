@@ -38,3 +38,50 @@ export type Agent = z.infer<typeof Agent>;
 /** Least privilege: the gateway checks a handoff's target against the caller's allowlist. */
 export const mayHandOff = (from: Pick<Agent, "handoffTargets">, to: string) =>
   from.handoffTargets.includes(to);
+
+/**
+ * An agent connected over AG-UI that hasn't passed the check (or hasn't been checked yet) gets
+ * chat only: no tools and no handoffs. One that passed starts with read-only tools; an admin
+ * grants more.
+ */
+export const outsideChatOnly = (a: Pick<Agent, "role" | "agui">) =>
+  a.role === "outside" && !!a.agui && !a.agui.check?.passed;
+
+/** Admin: add an agent built elsewhere by its AG-UI endpoint. The check runs before it joins. */
+export const AddOutsideAgent = z.object({
+  name: z.string().trim().min(1).max(40),
+  endpoint: z.string().url(),
+  job: z.string().trim().min(1).max(120).default("An agent built elsewhere, connected over AG-UI"),
+  avatar: z.string().trim().min(1).max(8).default("🛰️"),
+  color: z
+    .string()
+    .regex(/^#[0-9a-fA-F]{6}$/)
+    .default("#64748b"),
+});
+export type AddOutsideAgent = z.infer<typeof AddOutsideAgent>;
+
+/** Admin: add a native agent that plays one of the built-in roles with its own name and prompt. */
+export const AddAgent = z.object({
+  name: z.string().trim().min(1).max(40),
+  role: AgentRole.exclude(["lead", "outside"]),
+  job: z.string().trim().min(1).max(120),
+  avatar: z.string().trim().min(1).max(8),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+  instructions: z.string().trim().min(1).max(4000),
+});
+export type AddAgent = z.infer<typeof AddAgent>;
+
+/** Admin: edit an agent's profile. Every field is optional; the server checks tools and targets exist. */
+export const AgentPatch = z
+  .object({
+    name: z.string().trim().min(1).max(40),
+    job: z.string().trim().min(1).max(120),
+    avatar: z.string().trim().min(1).max(8),
+    color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+    instructions: z.string().max(4000),
+    tools: z.array(z.string()),
+    handoffTargets: z.array(AgentId),
+    model: z.string().trim().min(1).nullable(),
+  })
+  .partial();
+export type AgentPatch = z.infer<typeof AgentPatch>;

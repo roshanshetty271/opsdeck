@@ -38,7 +38,8 @@ export interface State {
   screens: Record<string, { taskId: string | null; screen: Screen; at: string }>;
   typing: Record<string, { agentId: string; text: string }>; // by chat
   activeChat: string;
-  view: "chat" | "audit" | "tools";
+  view: "chat" | "audit" | "tools" | "agents";
+  profile: string | null; // the agent shown on the Agents page
   lastSeq: number;
 }
 
@@ -64,6 +65,7 @@ let state: State = {
   typing: {},
   activeChat: "dm-lead",
   view: "chat",
+  profile: null,
   lastSeq: 0,
 };
 
@@ -181,6 +183,9 @@ function apply(e: RunEvent) {
     switch (e.type) {
       case "chat.upserted":
         next.chats = { ...s.chats, [e.chat.id]: e.chat };
+        break;
+      case "agent.upserted":
+        next.agents = { ...s.agents, [e.agent.id]: { ...s.agents[e.agent.id], ...e.agent } };
         break;
       case "case.upserted":
         next.cases = { ...s.cases, [e.case.id]: e.case };
