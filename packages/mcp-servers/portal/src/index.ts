@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { type ServerDef, ToolError, tool } from "@opsdeck/mcp-kit";
+import { defaultPortalTheme, type PortalTheme } from "@opsdeck/verticals";
 import { type Browser, chromium, type Page } from "playwright";
 import { z } from "zod";
 
@@ -91,7 +92,11 @@ async function findByRef(d: PortalDriver, page: Page, key: string) {
   return (await row.count()) ? await row.getAttribute("data-number") : null;
 }
 
-export function portalServer(d: PortalDriver): ServerDef {
+/** The theme only changes words the model reads; every vertical's portal has the same pages. */
+export function portalServer(d: PortalDriver, theme: PortalTheme = defaultPortalTheme): ServerDef {
+  const noun = theme.record.noun.toLowerCase();
+  const filing = theme.filing;
+  const amountLabel = filing.amount.replace(/\s*\(\$\)$/, "").toLowerCase();
   const reconcile = (name: string) =>
     tool({
       name,
@@ -120,7 +125,7 @@ export function portalServer(d: PortalDriver): ServerDef {
     tools: [
       tool({
         name: "portal_find_record",
-        description: "Search the carrier portal by policy number, insured name or VIN.",
+        description: `Search the portal by ${theme.search.hint.replace(/#/, "number").toLowerCase()}.`,
         input: { query: z.string().min(1) },
         annotations: { readOnlyHint: true },
         handler: ({ query }) =>
@@ -152,14 +157,16 @@ export function portalServer(d: PortalDriver): ServerDef {
       }),
       tool({
         name: "portal_open_record",
-        description: "Open a policy in the carrier portal and read its details and vehicles.",
+        description: theme.endorsements
+          ? "Open a policy in the carrier portal and read its details and vehicles."
+          : `Open a ${noun} in the portal and read its details.`,
         input: { policy_id: z.string() },
         annotations: { readOnlyHint: true },
         handler: ({ policy_id }) =>
           d.run(async (page) => {
             await d.goto(page, `/policies/${encodeURIComponent(policy_id)}`);
             if (!(await page.locator("#policy").count()))
-              throw new ToolError(`Policy ${policy_id} not found in the portal`, "not_found");
+              throw new ToolError(`${theme.record.noun} ${policy_id} not found in the portal`, "not_found");
             const holder = await page.locator("#holder").textContent();
             const premium = await page.locator("#premium").textContent();
             const vehicles = await page
@@ -176,7 +183,7 @@ export function portalServer(d: PortalDriver): ServerDef {
               );
             const s = await d.screenshot(page, `Policy ${policy_id}`);
             return {
-              text: `${policy_id}: ${holder}, annual premium ${premium}. Vehicles: ${vehicles.join("; ")}`,
+              text: `${policy_id}: ${holder}, ${theme.record.amount.toLowerCase()} ${premium}.${vehicles.length ? ` Vehicles: ${vehicles.join("; ")}` : ""}`,
               data: { policyId: policy_id, holder, premium, vehicles, ...s },
             };
           }),
@@ -252,17 +259,22 @@ export function portalServer(d: PortalDriver): ServerDef {
       }),
       tool({
         name: "portal_file_claim",
-        description: "File a first notice of loss (a claim) on a policy.",
+        description: filing.tool,
         input: {
-          policy_id: z.string(),
-          loss_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+          policy_id: z.string().describe(`The ${noun} number.`),
+          loss_date: z
+            .string()
+            .regex(/^\d{4}-\d{2}-\d{2}$/)
+            .describe(filing.dateHint),
           description: z.string().min(5),
           estimated_amount: z
             .number()
             .positive()
             .optional()
             .describe(
-              "Damage estimate in dollars, only if someone gave one. Leave it out rather than guess.",
+              theme.endorsements
+                ? "Damage estimate in dollars, only if someone gave one. Leave it out rather than guess."
+                : `The ${amountLabel} in dollars, only if someone gave one. Leave it out rather than guess.`,
             ),
         },
         handler: ({ policy_id, loss_date, description, estimated_amount }, ctx) =>
@@ -272,7 +284,7 @@ export function portalServer(d: PortalDriver): ServerDef {
             const prior = await findByRef(d, page, ctx.idempotencyKey);
             if (prior)
               return {
-                text: `Already filed: claim ${prior}.`,
+                text: `Already filed: ${filing.type.toLowerCase()} ${prior}.`,
                 data: { claim_number: prior, replayed: true },
               };
             await d.goto(page, `/policies/${encodeURIComponent(policy_id)}/claim`);
@@ -286,10 +298,17 @@ export function portalServer(d: PortalDriver): ServerDef {
               .locator("#form_error")
               .textContent({ timeout: 200 })
               .catch(() => null);
-            if (err) throw new ToolError(`The portal rejected the claim: ${err}`, "portal_validation");
+            if (err)
+              throw new ToolError(
+                `The portal rejected the ${filing.type.toLowerCase()}: ${err}`,
+                "portal_validation",
+              );
             const claim = (await page.locator("#conf_number").textContent())?.trim();
-            const s = await d.screenshot(page, `Claim filed: ${claim}`);
-            return { text: `Claim filed. Claim number ${claim}.`, data: { claim_number: claim, ...s } };
+            const s = await d.screenshot(page, `${filing.type} filed: ${claim}`);
+            return {
+              text: `${filing.type} filed. ${filing.type === "Claim" ? "Claim" : "Confirmation"} number ${claim}.`,
+              data: { claim_number: claim, ...s },
+            };
           }),
       }),
       reconcile("reconcile_portal_submit"),

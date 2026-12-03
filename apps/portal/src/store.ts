@@ -1,8 +1,14 @@
-import type { PortalPolicy, PortalVehicle, Vertical } from "@opsdeck/verticals";
+import {
+  type PortalPolicy,
+  type PortalTheme,
+  type PortalVehicle,
+  portalTheme,
+  type Vertical,
+} from "@opsdeck/verticals";
 
 export interface Submission {
   number: string;
-  type: "Endorsement" | "Claim";
+  type: string; // "Endorsement", or the theme's filing type ("Claim", "Prior authorization", ...)
   policyId: string;
   summary: string;
   notes: string;
@@ -22,6 +28,7 @@ const makeFactor: Record<string, number> = {
 /** The carrier's own records. Nothing outside this website can read or change them except through its pages. */
 export class PortalStore {
   policies: PortalPolicy[];
+  readonly theme: PortalTheme;
   submissions: Submission[] = [];
   surcharge = 0; // a rate change between quote and submit (used to show a stale quote being caught)
   private endorsementSeq = 5521;
@@ -32,6 +39,7 @@ export class PortalStore {
     readonly name = v.portal.name,
   ) {
     this.policies = structuredClone(v.portal.policies);
+    this.theme = portalTheme(v);
   }
 
   find(q: string) {
@@ -79,10 +87,10 @@ export class PortalStore {
     notes: string,
   ): Submission {
     const s: Submission = {
-      number: `CL-${this.claimSeq++}`,
-      type: "Claim",
+      number: `${this.theme.filing.prefix}${this.claimSeq++}`,
+      type: this.theme.filing.type,
       policyId: policyId.toUpperCase(),
-      summary: `Loss ${lossDate}: ${description}`,
+      summary: `${this.theme.filing.date} ${lossDate}: ${description}`,
       notes,
       amount,
       at: new Date().toISOString(),
