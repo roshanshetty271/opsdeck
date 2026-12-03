@@ -155,6 +155,7 @@ export function Sidebar({
   const connected = useStore((s) => s.connected);
   const model = useStore((s) => s.model);
   const vertical = useStore((s) => s.vertical);
+  const product = useStore((s) => s.branding.product);
   const last = useStore((s) => s.lastMessage);
 
   const all = Object.values(chats);
@@ -185,7 +186,7 @@ export function Sidebar({
       <div className="flex items-center gap-2.5 px-4 pt-4 pb-3">
         <BrandMark />
         <div className="min-w-0 leading-tight">
-          <div className="font-semibold text-[15px] tracking-[-0.015em]">OpsDeck</div>
+          <div className="truncate font-semibold text-[15px] tracking-[-0.015em]">{product}</div>
           <div className="truncate text-[11.5px] text-muted">{vertical.name}</div>
         </div>
         <span

@@ -17,8 +17,15 @@ import { api } from "./api";
 export type AgentRow = Agent & { capacity: number };
 export type Screen = Extract<RunEvent, { type: "screen.updated" }>["screen"];
 
+export interface Branding {
+  product: string;
+  color: string;
+  logo: string | null;
+}
+
 export interface State {
   ready: boolean;
+  branding: Branding;
   connected: boolean;
   vertical: { id: string; name: string; labels: Record<string, string>; examplePrompts: string[] };
   model: { name: string; mock: boolean };
@@ -44,6 +51,7 @@ export interface State {
 
 let state: State = {
   ready: false,
+  branding: { product: "OpsDeck", color: "#1a1917", logo: null },
   connected: false,
   vertical: { id: "", name: "", labels: {}, examplePrompts: [] },
   model: { name: "", mock: true },
@@ -105,6 +113,7 @@ export function useStore<T>(select: (s: State) => T): T {
 const byId = <T extends { id: string }>(xs: T[]) => Object.fromEntries(xs.map((x) => [x.id, x]));
 
 interface Bootstrap {
+  branding?: Branding;
   vertical: State["vertical"];
   model: State["model"];
   agents: AgentRow[];
@@ -133,6 +142,7 @@ export async function boot() {
         ? { status: "waiting", label: "Waiting", taskId: waiting.id }
         : { status: "idle", label: "Idle", taskId: null };
   }
+  if (b.branding) setBranding(b.branding);
   setState(() => ({
     ready: true,
     vertical: b.vertical,
@@ -237,3 +247,10 @@ function apply(e: RunEvent) {
 }
 
 export const navigate = (view: State["view"]) => setState(() => ({ view }));
+
+/** The deployment's name, color and logo: shown in the sidebar and the tab title. */
+export function setBranding(b: Branding) {
+  setState(() => ({ branding: b }));
+  document.title = b.product;
+  document.documentElement.style.setProperty("--color-brand", b.color);
+}

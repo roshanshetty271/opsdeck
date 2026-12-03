@@ -1,8 +1,9 @@
 import { RefreshCw, Unplug } from "lucide-react";
 import { useEffect, useState } from "react";
+import { ToolsAdmin } from "./components/Admin";
 import { BrandMark } from "./components/Avatar";
 import { ChatView } from "./components/ChatView";
-import { AuditView, CustomerPhone, NeedsYouPanel, NewGroup, ToolsView } from "./components/Panels";
+import { AuditView, CustomerPhone, NeedsYouPanel, NewGroup } from "./components/Panels";
 import { Sidebar } from "./components/Sidebar";
 import { boot, useStore } from "./lib/store";
 
@@ -79,7 +80,7 @@ export function App() {
       <main className="flex min-w-0 flex-1 py-2 pr-2">
         {view === "chat" && <ChatView />}
         {view === "audit" && <AuditView />}
-        {view === "tools" && <ToolsView />}
+        {view === "tools" && <ToolsAdmin />}
       </main>
       {modal === "group" && <NewGroup onClose={() => setModal(null)} />}
       {modal === "needs" && <NeedsYouPanel onClose={() => setModal(null)} />}
