@@ -1,0 +1,14 @@
+{
+  "name": "@opsdeck/e2e",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "e2e": "cd ../web && bunx vite build && cd ../e2e && playwright test",
+    "typecheck": "tsc -p .",
+    "test": "echo 'e2e: run with bun run e2e (needs Chromium)'"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2"
+  }
+}

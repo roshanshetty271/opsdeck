@@ -9,11 +9,11 @@ import { createSystem } from "./system";
 const root = join(import.meta.dir, "..");
 const env = process.env;
 const port = Number(env.PORT ?? 3000);
+// Where PGlite and portal screenshots live. Tests point this at a throwaway folder.
+const dataDir = env.OPSDECK_DATA_DIR || join(root, "data");
 
 // Postgres when DATABASE_URL is set; otherwise PGlite on disk, so the app runs without Docker.
-const db = await openDb(
-  env.DATABASE_URL ? { url: env.DATABASE_URL } : { dataDir: join(root, "data", "pglite") },
-);
+const db = await openDb(env.DATABASE_URL ? { url: env.DATABASE_URL } : { dataDir: join(dataDir, "pglite") });
 const vertical = getVertical(env.OPSDECK_VERTICAL ?? "insurance");
 await seed(db.db, vertical);
 
@@ -21,7 +21,7 @@ const sys = await createSystem({
   db: db.db,
   clock: systemClock,
   vertical,
-  screensDir: join(root, "data", "screens"),
+  screensDir: join(dataDir, "screens"),
   portalPort: Number(env.PORTAL_PORT ?? 4100),
   smtp: env.SMTP_HOST
     ? { host: env.SMTP_HOST, port: Number(env.SMTP_PORT ?? 1025), mailpitApi: env.MAILPIT_API }

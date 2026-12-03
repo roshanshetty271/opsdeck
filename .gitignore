@@ -9,3 +9,5 @@ playwright-report/
 .pglite/
 apps/api/data/
 .playwright-mcp/
+test-results/
+playwright-report/
