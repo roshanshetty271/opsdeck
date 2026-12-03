@@ -1,5 +1,5 @@
 import type { Chat, Message } from "@opsdeck/shared";
-import { Bell, ChevronsUpDown, ClipboardList, Plus, Smartphone, Wrench } from "lucide-react";
+import { Bell, ChevronsUpDown, ClipboardList, Plus, Smartphone, Users, Wrench } from "lucide-react";
 import type { ReactNode } from "react";
 import { getUser, setUser } from "../lib/api";
 import { ago, cx } from "../lib/format";
@@ -303,6 +303,9 @@ export function Sidebar({
           >
             <Smartphone size={15} className="shrink-0" /> Customer's phone
           </button>
+          <IconButton label="Agents" active={view === "agents"} onClick={() => navigate("agents")}>
+            <Users size={15} />
+          </IconButton>
           <IconButton label="Audit log" active={view === "audit"} onClick={() => navigate("audit")}>
             <ClipboardList size={15} />
           </IconButton>

@@ -17,6 +17,7 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../lib/api";
 import { cx, duration, since, time } from "../lib/format";
 import { useStore } from "../lib/store";
+import { openProfile } from "./Agents";
 import { AgentAvatar, StatusPill, UserAvatar } from "./Avatar";
 import { TaskStateChip } from "./Cards";
 import { MessageList } from "./Messages";
@@ -465,7 +466,15 @@ export function ChatView() {
       <section className="flex h-full min-w-0 flex-1 flex-col overflow-hidden rounded-2xl bg-panel shadow-panel">
         <header className="flex items-center gap-3 border-line border-b px-5 py-3">
           {direct && agent ? (
-            <AgentAvatar id={agent.id} size={38} />
+            <button
+              type="button"
+              onClick={() => openProfile(agent.id)}
+              aria-label={`${agent.name}'s profile`}
+              title={`${agent.name}'s profile`}
+              className="rounded-[12px] hover:opacity-90"
+            >
+              <AgentAvatar id={agent.id} size={38} />
+            </button>
           ) : (
             <div className="relative h-[38px] w-[38px] shrink-0">
               {agentIds.slice(0, 3).map((id, i) => (
