@@ -20,7 +20,14 @@ export type Screen = Extract<RunEvent, { type: "screen.updated" }>["screen"];
 export interface State {
   ready: boolean;
   connected: boolean;
-  vertical: { id: string; name: string; labels: Record<string, string>; examplePrompts: string[] };
+  vertical: {
+    id: string;
+    name: string;
+    labels: Record<string, string>;
+    examplePrompts: string[];
+    /** Who the demo's first email is from, for the "Play the demo" button. */
+    demo?: { from: string; subject: string } | null;
+  };
   model: { name: string; mock: boolean };
   agents: Record<string, AgentRow>;
   users: User[];

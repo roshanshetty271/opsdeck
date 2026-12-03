@@ -5,6 +5,7 @@ import { getUser, setUser } from "../lib/api";
 import { ago, cx } from "../lib/format";
 import { boot, navigate, openChat, setState, useStore } from "../lib/store";
 import { AgentAvatar, BrandMark, StatusPill, UserAvatar } from "./Avatar";
+import { VerticalSwitcher } from "./VerticalSwitcher";
 
 function preview(m: Message | undefined, agentName: (id: string) => string): string {
   if (!m) return "";
@@ -154,7 +155,6 @@ export function Sidebar({
   const users = useStore((s) => s.users);
   const connected = useStore((s) => s.connected);
   const model = useStore((s) => s.model);
-  const vertical = useStore((s) => s.vertical);
   const last = useStore((s) => s.lastMessage);
 
   const all = Object.values(chats);
@@ -186,7 +186,7 @@ export function Sidebar({
         <BrandMark />
         <div className="min-w-0 leading-tight">
           <div className="font-semibold text-[15px] tracking-[-0.015em]">OpsDeck</div>
-          <div className="truncate text-[11.5px] text-muted">{vertical.name}</div>
+          <VerticalSwitcher />
         </div>
         <span
           className={cx(

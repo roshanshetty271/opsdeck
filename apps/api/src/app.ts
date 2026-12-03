@@ -7,6 +7,7 @@ import {
   NewGroupChat,
   PostMessage,
 } from "@opsdeck/shared";
+import { verticals } from "@opsdeck/verticals";
 import { and, desc, eq, inArray, max, ne } from "drizzle-orm";
 import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
@@ -51,7 +52,13 @@ function fileResponse(path: string): Response | null {
   return new Response(readFileSync(path), { headers: { "content-type": type, "cache-control": cache } });
 }
 
-export function createApp(sys?: System, opts: { webDist?: string } = {}) {
+export interface AppOptions {
+  webDist?: string;
+  /** Close this vertical and start another in the same process (set by the server, not tests). */
+  switchVertical?: (id: string) => Promise<void>;
+}
+
+export function createApp(sys?: System, opts: AppOptions = {}) {
   const app = new Hono();
   // A bad request is the caller's mistake (400), not a server failure (500).
   app.onError((err, c) => {
@@ -127,6 +134,9 @@ export function createApp(sys?: System, opts: { webDist?: string } = {}) {
         name: core.vertical.name,
         labels: core.vertical.labels,
         examplePrompts: core.vertical.examplePrompts,
+        demo: core.vertical.inbox[0]
+          ? { from: core.vertical.inbox[0].fromName, subject: core.vertical.inbox[0].subject }
+          : null,
       },
       model: { name: sys.modelName, mock: sys.model.mock },
       agents: agentRows,
@@ -292,6 +302,26 @@ export function createApp(sys?: System, opts: { webDist?: string } = {}) {
   });
 
   api.get("/integrations", async (c) => c.json(await core.db.select().from(integrations)));
+
+  // The vertical dropdown. Each vertical has its own data; switching restarts the system on it.
+  api.get("/verticals", (c) =>
+    c.json({
+      current: core.vertical.id,
+      canSwitch: !!opts.switchVertical,
+      verticals: Object.values(verticals).map((v) => ({ id: v.id, name: v.name })),
+    }),
+  );
+  api.post("/admin/vertical", async (c) => {
+    if (c.get("user").role !== "admin")
+      return c.json({ error: "Only an admin can switch the vertical" }, 403);
+    const { id } = z.object({ id: z.string() }).parse(await c.req.json());
+    if (!verticals[id]) return c.json({ error: `Unknown vertical: ${id}` }, 400);
+    if (id === core.vertical.id) return c.json({ ok: true, id });
+    if (!opts.switchVertical) return c.json({ error: "This server can't switch verticals" }, 501);
+    console.log(`${c.get("user").name} switched the vertical to ${id}`);
+    await opts.switchVertical(id);
+    return c.json({ ok: true, id });
+  });
 
   // Inbound channels. In production these are the providers' webhooks.
   const receiveEmail = async (m: {
