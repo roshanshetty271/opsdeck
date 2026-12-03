@@ -12,14 +12,17 @@ import { connectInProcess } from "@opsdeck/mcp-kit";
 import { MockSmsTransport, messagingServer, SmsStore } from "@opsdeck/mcp-messaging";
 import { PortalDriver, portalServer } from "@opsdeck/mcp-portal";
 import { createPortalApp, PortalStore } from "@opsdeck/portal";
-import type { Vertical } from "@opsdeck/verticals";
+import { portalTheme, type Vertical } from "@opsdeck/verticals";
 import { Core } from "./core";
 import type { Db } from "./db/client";
 import { AgentLoop } from "./harness/loop";
 import { MockAdapter } from "./harness/model/mock";
 import { OpenAICompatAdapter } from "./harness/model/openai-compat";
 import { Pricing } from "./harness/model/pricing";
+import { accountingScripts } from "./harness/model/scripts/accounting";
+import { healthcareScripts } from "./harness/model/scripts/healthcare";
 import { insuranceScripts } from "./harness/model/scripts/insurance";
+import { legalScripts } from "./harness/model/scripts/legal";
 import type { ModelAdapter } from "./harness/model/types";
 import { Runner } from "./harness/runner";
 import type { Clock } from "./lib/clock";
@@ -70,7 +73,7 @@ export async function createSystem(o: SystemOptions) {
     docs: docsServer(docs),
     email: emailServer(mail, mailTransport),
     messaging: messagingServer(sms, smsTransport),
-    portal: portalServer(portalDriver),
+    portal: portalServer(portalDriver, portalTheme(o.vertical)),
   };
   for (const [id, def] of Object.entries(servers)) await core.tools.addMcp(id, await connectInProcess(def));
 
@@ -89,7 +92,12 @@ export async function createSystem(o: SystemOptions) {
             llm.priceInput ? { input: llm.priceInput, output: llm.priceOutput ?? 0 } : undefined,
           ),
         )
-      : new MockAdapter({ ...insuranceScripts }));
+      : new MockAdapter({
+          ...insuranceScripts,
+          ...healthcareScripts,
+          ...legalScripts,
+          ...accountingScripts,
+        }));
   const modelName = llm.apiKey ? (llm.model ?? "deepseek/deepseek-v4.1-flash-1017") : "mock";
   core.mockModel = model.mock;
   const loop = new AgentLoop(core, model, modelName);

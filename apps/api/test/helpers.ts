@@ -1,4 +1,4 @@
-import { insurance } from "@opsdeck/verticals";
+import { insurance, type Vertical } from "@opsdeck/verticals";
 import { eq } from "drizzle-orm";
 import pg from "pg";
 import { Core } from "../src/core";
@@ -23,11 +23,11 @@ async function freshDb() {
   return openDb({ url });
 }
 
-export async function makeTestCore() {
+export async function makeTestCore(vertical: Vertical = insurance) {
   const h = await freshDb();
-  await seed(h.db, insurance);
+  await seed(h.db, vertical);
   const clock = new FakeClock();
-  const core = new Core({ db: h.db, clock, vertical: insurance });
+  const core = new Core({ db: h.db, clock, vertical });
   let n = 0;
   return {
     core,

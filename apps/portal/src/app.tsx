@@ -33,15 +33,15 @@ function Page(props: { store: PortalStore; title: string; children: Child }) {
       <body>
         <div id="hdr">
           {props.store.name}
-          <small>Agent Portal v4.2</small>
+          <small>{props.store.theme.product}</small>
         </div>
         <div id="nav">
-          <a href="/search">Policy Search</a>
+          <a href="/search">{props.store.theme.search.title}</a>
           <a href="/activity">Activity</a>
-          <span style="float:right">Logged in as: AGENCY-0042</span>
+          <span style="float:right">Logged in as: {props.store.theme.loginAs}</span>
         </div>
         <div id="main">{props.children}</div>
-        <div id="ftr">© 2009 Summit Mutual. Best viewed at 1024×768. Session times out after 20 minutes.</div>
+        <div id="ftr">{props.store.theme.footer}</div>
       </body>
     </html>
   );
@@ -51,6 +51,10 @@ const money = (n: number) => `$${n.toFixed(2)}`;
 
 export function createPortalApp(store: PortalStore) {
   const app = new Hono();
+  const t = store.theme;
+  const amountLabel = t.filing.amount.replace(/\s*\(\$\)$/, "");
+  const noun = t.record.noun;
+  const notFound = () => page("Not found", <p class="err">{`${noun} not found.`}</p>);
   const page = (title: string, body: Child) => (
     <Page store={store} title={title}>
       {body}
@@ -64,11 +68,11 @@ export function createPortalApp(store: PortalStore) {
     const rows = store.find(q);
     return c.html(
       page(
-        "Policy Search",
+        t.search.title,
         <>
-          <h2>Policy Search</h2>
+          <h2>{t.search.title}</h2>
           <form method="get" action="/search">
-            Policy #, insured name or VIN: <input type="text" id="q" name="q" value={q} size={30} />{" "}
+            {t.search.hint}: <input type="text" id="q" name="q" value={q} size={30} />{" "}
             <button type="submit" id="search_btn">
               Search
             </button>
@@ -76,9 +80,9 @@ export function createPortalApp(store: PortalStore) {
           {q && (
             <table class="grid" id="results">
               <tr>
-                <th>Policy #</th>
-                <th>Named insured</th>
-                <th>Line</th>
+                <th>{noun} #</th>
+                <th>{t.record.holder}</th>
+                <th>{t.record.line}</th>
                 <th>Status</th>
               </tr>
               {rows.map((p) => (
@@ -105,19 +109,21 @@ export function createPortalApp(store: PortalStore) {
 
   app.get("/policies/:id", (c) => {
     const p = store.get(c.req.param("id"));
-    if (!p) return c.html(page("Not found", <p class="err">Policy not found.</p>), 404);
+    if (!p) return c.html(notFound(), 404);
     return c.html(
       page(
         p.id,
         <>
-          <h2>Policy {p.id}</h2>
+          <h2>
+            {noun} {p.id}
+          </h2>
           <table class="grid" id="policy">
             <tr>
-              <td class="lbl">Named insured</td>
+              <td class="lbl">{t.record.holder}</td>
               <td id="holder">{p.holder}</td>
             </tr>
             <tr>
-              <td class="lbl">Line</td>
+              <td class="lbl">{t.record.line}</td>
               <td>{p.line}</td>
             </tr>
             <tr>
@@ -125,39 +131,48 @@ export function createPortalApp(store: PortalStore) {
               <td>{p.status}</td>
             </tr>
             <tr>
-              <td class="lbl">Annual premium</td>
+              <td class="lbl">{t.record.amount}</td>
               <td id="premium">{money(p.annualPremium)}</td>
             </tr>
             <tr>
-              <td class="lbl">Renewal date</td>
+              <td class="lbl">{t.record.date}</td>
               <td>{p.renewalDate}</td>
             </tr>
           </table>
-          <h2>Vehicles</h2>
-          <table class="grid" id="vehicles">
-            <tr>
-              <th>Year</th>
-              <th>Make</th>
-              <th>Model</th>
-              <th>VIN</th>
-            </tr>
-            {p.vehicles.map((v) => (
-              <tr>
-                <td>{v.year}</td>
-                <td>{v.make}</td>
-                <td>{v.model}</td>
-                <td>{v.vin}</td>
-              </tr>
-            ))}
-          </table>
+          {t.endorsements && (
+            <>
+              <h2>Vehicles</h2>
+              <table class="grid" id="vehicles">
+                <tr>
+                  <th>Year</th>
+                  <th>Make</th>
+                  <th>Model</th>
+                  <th>VIN</th>
+                </tr>
+                {p.vehicles.map((v) => (
+                  <tr>
+                    <td>{v.year}</td>
+                    <td>{v.make}</td>
+                    <td>{v.model}</td>
+                    <td>{v.vin}</td>
+                  </tr>
+                ))}
+              </table>
+            </>
+          )}
           <p>
+            {t.endorsements && (
+              <>
+                [{" "}
+                <a href={`/policies/${p.id}/endorse`} id="endorse_link">
+                  Add Vehicle (Endorsement)
+                </a>{" "}
+                ]{" "}
+              </>
+            )}
             [{" "}
-            <a href={`/policies/${p.id}/endorse`} id="endorse_link">
-              Add Vehicle (Endorsement)
-            </a>{" "}
-            ] [{" "}
             <a href={`/policies/${p.id}/claim`} id="claim_link">
-              First Notice of Loss
+              {t.filing.link}
             </a>{" "}
             ]
           </p>
@@ -244,13 +259,13 @@ export function createPortalApp(store: PortalStore) {
 
   app.get("/policies/:id/endorse", (c) => {
     const p = store.get(c.req.param("id"));
-    if (!p) return c.html(page("Not found", <p class="err">Policy not found.</p>), 404);
+    if (!p || !t.endorsements) return c.html(notFound(), 404);
     return c.html(endorseForm(p.id, {}));
   });
 
   app.post("/policies/:id/endorse", async (c) => {
     const p = store.get(c.req.param("id"));
-    if (!p) return c.html(page("Not found", <p class="err">Policy not found.</p>), 404);
+    if (!p || !t.endorsements) return c.html(notFound(), 404);
     const f = Object.fromEntries(Object.entries(await c.req.parseBody()).map(([k, v]) => [k, String(v)]));
     const year = Number(f.veh_year);
     const vin = (f.veh_vin ?? "").trim().toUpperCase();
@@ -279,9 +294,9 @@ export function createPortalApp(store: PortalStore) {
 
   const claimForm = (id: string, f: Record<string, string>, error?: string) =>
     page(
-      `Claim ${id}`,
+      `${t.filing.type} ${id}`,
       <>
-        <h2>First Notice of Loss — Policy {id}</h2>
+        <h2>{`${t.filing.title} — ${noun} ${id}`}</h2>
         {error && (
           <p class="err" id="form_error">
             {error}
@@ -290,7 +305,7 @@ export function createPortalApp(store: PortalStore) {
         <form method="post" action={`/policies/${id}/claim`}>
           <table>
             <tr>
-              <td class="lbl">Date of loss</td>
+              <td class="lbl">{t.filing.date}</td>
               <td>
                 <input
                   type="text"
@@ -302,7 +317,7 @@ export function createPortalApp(store: PortalStore) {
               </td>
             </tr>
             <tr>
-              <td class="lbl">Description</td>
+              <td class="lbl">{t.filing.description}</td>
               <td>
                 <textarea id="loss_desc" name="loss_desc" rows={3} cols={40}>
                   {f.loss_desc ?? ""}
@@ -310,7 +325,7 @@ export function createPortalApp(store: PortalStore) {
               </td>
             </tr>
             <tr>
-              <td class="lbl">Estimated amount ($)</td>
+              <td class="lbl">{t.filing.amount}</td>
               <td>
                 <input type="text" id="est_amount" name="est_amount" value={f.est_amount ?? ""} size={10} />
               </td>
@@ -325,7 +340,7 @@ export function createPortalApp(store: PortalStore) {
             </tr>
           </table>
           <button type="submit" id="submit_btn">
-            Submit Claim
+            {`Submit ${t.filing.type}`}
           </button>
         </form>
       </>,
@@ -333,21 +348,21 @@ export function createPortalApp(store: PortalStore) {
 
   app.get("/policies/:id/claim", (c) => {
     const p = store.get(c.req.param("id"));
-    if (!p) return c.html(page("Not found", <p class="err">Policy not found.</p>), 404);
+    if (!p) return c.html(notFound(), 404);
     return c.html(claimForm(p.id, {}));
   });
 
   app.post("/policies/:id/claim", async (c) => {
     const p = store.get(c.req.param("id"));
-    if (!p) return c.html(page("Not found", <p class="err">Policy not found.</p>), 404);
+    if (!p) return c.html(notFound(), 404);
     const f = Object.fromEntries(Object.entries(await c.req.parseBody()).map(([k, v]) => [k, String(v)]));
     // Damage is often unknown at first notice of loss: a blank estimate is allowed, a bad one isn't.
     const amount = f.est_amount?.trim() ? Number(f.est_amount) : null;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(f.loss_date ?? ""))
-      return c.html(claimForm(p.id, f, "Date of loss must be YYYY-MM-DD."));
-    if (!f.loss_desc?.trim()) return c.html(claimForm(p.id, f, "Description is required."));
+      return c.html(claimForm(p.id, f, `${t.filing.date} must be YYYY-MM-DD.`));
+    if (!f.loss_desc?.trim()) return c.html(claimForm(p.id, f, `${t.filing.description} is required.`));
     if (amount !== null && !(amount > 0))
-      return c.html(claimForm(p.id, f, "Estimated amount must be a positive number."));
+      return c.html(claimForm(p.id, f, `${amountLabel} must be a positive number.`));
     const s = store.fileClaim(p.id, f.loss_date!, f.loss_desc.trim(), amount, f.notes ?? "");
     return c.redirect(`/confirmations/${s.number}`);
   });
@@ -365,7 +380,7 @@ export function createPortalApp(store: PortalStore) {
           </div>
           <table class="grid">
             <tr>
-              <td class="lbl">Policy</td>
+              <td class="lbl">{noun}</td>
               <td>{s.policyId}</td>
             </tr>
             <tr>
@@ -373,12 +388,12 @@ export function createPortalApp(store: PortalStore) {
               <td>{s.summary}</td>
             </tr>
             <tr>
-              <td class="lbl">{s.type === "Claim" ? "Estimate" : "Premium change"}</td>
+              <td class="lbl">{s.type === "Endorsement" ? "Premium change" : amountLabel}</td>
               <td id="amount">{s.amount === null ? "Not estimated yet" : money(s.amount)}</td>
             </tr>
           </table>
           <p>
-            <a href={`/policies/${s.policyId}`}>Return to policy</a>
+            <a href={`/policies/${s.policyId}`}>{`Return to ${noun.toLowerCase()}`}</a>
           </p>
         </>,
       ),
@@ -401,7 +416,7 @@ export function createPortalApp(store: PortalStore) {
             <tr>
               <th>Number</th>
               <th>Type</th>
-              <th>Policy</th>
+              <th>{noun}</th>
               <th>Summary</th>
               <th>Notes</th>
             </tr>

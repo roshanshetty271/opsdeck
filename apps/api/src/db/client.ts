@@ -39,4 +39,29 @@ export async function openDb(opts: { url?: string; dataDir?: string } = {}): Pro
   return { db, kind: "pglite", close: () => client.close() };
 }
 
+/**
+ * Each vertical keeps its own data, so switching the demo never mixes a clinic's patients into an
+ * agency's cases. Insurance uses the base database (PGlite `data/pglite`, or DATABASE_URL as given);
+ * every other vertical gets its own (`data/pglite-<id>`, or a `<db>_<id>` database created on
+ * first use).
+ */
+export async function openVerticalDb(id: string, o: { url?: string; dataRoot: string }) {
+  if (!/^[a-z][a-z0-9_]*$/.test(id)) throw new Error(`Bad vertical id: ${id}`);
+  const base = id === "insurance";
+  if (!o.url) return openDb({ dataDir: join(o.dataRoot, base ? "pglite" : `pglite-${id}`) });
+  if (base) return openDb({ url: o.url });
+  const url = new URL(o.url);
+  const name = `${url.pathname.replace(/^\//, "") || "postgres"}_${id}`;
+  const admin = new pg.Client({ connectionString: o.url });
+  await admin.connect();
+  try {
+    const found = await admin.query("select 1 from pg_database where datname = $1", [name]);
+    if (!found.rowCount) await admin.query(`create database "${name}"`);
+  } finally {
+    await admin.end();
+  }
+  url.pathname = `/${name}`;
+  return openDb({ url: url.toString() });
+}
+
 export { schema };

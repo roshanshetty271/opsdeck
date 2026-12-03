@@ -1,4 +1,4 @@
-import type { Vertical } from "@opsdeck/verticals";
+import { portalTheme, type Vertical } from "@opsdeck/verticals";
 import type { Db } from "./db/client";
 import { Approvals } from "./gateway/approvals";
 import { Gateway } from "./gateway/gateway";
@@ -87,6 +87,7 @@ export class Core {
       scheduler: this.scheduler,
       tools: this.tools,
       lookups: this.lookups,
+      filing: portalTheme(d.vertical).filing,
     });
     this.journal = new Journal(d.db, this.txr, d.clock, this.needsYou, this.scheduler);
     this.gateway = new Gateway({

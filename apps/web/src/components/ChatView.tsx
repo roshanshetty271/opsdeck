@@ -645,9 +645,12 @@ export function ChatView() {
 function EmptyLead() {
   const [busy, setBusy] = useState(false);
   const agents = useStore((s) => Object.values(s.agents));
+  const demo = useStore((s) => s.vertical.demo);
+  const customer = useStore((s) => s.vertical.labels.customer?.toLowerCase() ?? "customer");
+  const name = (role: string) => agents.find((a) => a.role === role)?.name ?? role;
   const steps = [
-    ["A customer emails", "Lead opens a case and a group chat"],
-    ["The team works it", "Intake reads, Portal files, Comms drafts"],
+    [`A ${customer} emails`, `${name("lead")} opens a case and a group chat`],
+    ["The team works it", `${name("intake")} reads, ${name("portal")} files, ${name("comms")} drafts`],
     ["You approve", "Anything risky waits for a person"],
   ] as const;
   return (
@@ -687,7 +690,9 @@ function EmptyLead() {
           <span className="grid h-6 w-6 place-items-center rounded-lg bg-white/15">
             <Play size={12} className="fill-current" />
           </span>
-          {busy ? "Starting the demo…" : "Play the demo: Jordan Smith's email arrives"}
+          {busy
+            ? "Starting the demo…"
+            : `Play the demo: ${demo ? `${demo.from}'s email arrives` : `a ${customer}'s email arrives`}`}
         </button>
       </div>
       <ol className="relative mt-10 grid grid-cols-3 gap-px overflow-hidden rounded-2xl bg-line ring-1 ring-line">
