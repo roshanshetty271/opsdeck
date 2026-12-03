@@ -110,7 +110,13 @@ describe("adding a server by URL", () => {
 
     for (const tool of body.tools) {
       const p = (await policy(tool))!;
-      expect([p.server, p.reviewStatus, p.mode]).toEqual(["weather", "unreviewed", "approve"]);
+      // Stored as a write until reviewed, so a task whose only call to it failed isn't "done".
+      expect([p.server, p.reviewStatus, p.mode, p.risk]).toEqual([
+        "weather",
+        "unreviewed",
+        "approve",
+        "write",
+      ]);
     }
     expect(await intakeTools()).not.toContain("get_forecast");
 
