@@ -21,16 +21,25 @@ import {
   messages as messageRows,
   runEvents,
   runs,
+  settings,
   tasks,
   toolPolicies,
   users,
 } from "./db/schema";
-import { verifyAuditChain } from "./harness/audit";
+import { audit, verifyAuditChain } from "./harness/audit";
 import { Commands } from "./harness/commands";
 import { Router } from "./harness/router";
 import { iso } from "./lib/clock";
 import { toApproval, toMessage, toTask } from "./lib/mappers";
 import type { System } from "./system";
+import { AddServer, BUILTIN_SERVERS, proposePolicy, ToolReview } from "./tools/integrations";
+
+export const Branding = z.object({
+  product: z.string().trim().min(1).max(40),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/, "Use a hex color like #1a1917"),
+  logo: z.string().trim().max(8).nullable(),
+});
+export type Branding = z.infer<typeof Branding>;
 
 const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
@@ -91,9 +100,25 @@ export function createApp(sys?: System, opts: { webDist?: string } = {}) {
     await next();
   });
 
+  const readBranding = async (): Promise<Branding> => {
+    const [row] = await core.db.select().from(settings).where(eq(settings.key, "branding"));
+    const v = (row?.value ?? {}) as Partial<Branding>;
+    return {
+      product: v.product || core.vertical.labels.product,
+      color: v.color || "#1a1917",
+      logo: v.logo ?? null,
+    };
+  };
+
+  // Admin pages: the role is checked here, on the server, whatever the UI shows.
+  api.use("/admin/*", async (c, next) => {
+    if (c.get("user").role !== "admin") return c.json({ error: "Only an admin can do that" }, 403);
+    await next();
+  });
+
   api.get("/bootstrap", async (c) => {
-    const [agentRows, userRows, chats, cases, taskRows, approvalRows, needsYou, receipts] = await Promise.all(
-      [
+    const [agentRows, userRows, chats, cases, taskRows, approvalRows, needsYou, receipts, branding] =
+      await Promise.all([
         core.db.select().from(agents),
         core.db.select().from(users),
         core.chats.list(),
@@ -102,8 +127,8 @@ export function createApp(sys?: System, opts: { webDist?: string } = {}) {
         core.db.select().from(approvals).orderBy(desc(approvals.createdAt)).limit(100),
         core.needsYou.list(),
         core.receipts.all(),
-      ],
-    );
+        readBranding(),
+      ]);
     const revisions = Object.fromEntries(
       await Promise.all(approvalRows.map(async (a) => [a.id, await core.approvals.revisions(a.id)] as const)),
     );
@@ -129,6 +154,7 @@ export function createApp(sys?: System, opts: { webDist?: string } = {}) {
         examplePrompts: core.vertical.examplePrompts,
       },
       model: { name: sys.modelName, mock: sys.model.mock },
+      branding,
       agents: agentRows,
       users: userRows,
       chats,
@@ -283,15 +309,62 @@ export function createApp(sys?: System, opts: { webDist?: string } = {}) {
   api.get("/tools", async (c) => {
     const policies = await core.db.select().from(toolPolicies);
     const byTool = new Map(policies.map((p) => [p.tool, p]));
+    const team = await core.db.select().from(agents);
     return c.json(
       core.tools
         .all()
         .filter((t) => !t.def.name.startsWith("reconcile_") && t.def.name !== "lookup_contact")
-        .map((t) => ({ ...t.def, policy: byTool.get(t.def.name) ?? null })),
+        .map((t) => {
+          const builtin = t.def.server === "internal" || t.def.server in BUILTIN_SERVERS;
+          return {
+            ...t.def,
+            builtin,
+            policy: byTool.get(t.def.name) ?? null,
+            proposal: builtin ? null : proposePolicy(t.def),
+            agentIds: team.filter((a) => a.tools.includes(t.def.name)).map((a) => a.id),
+          };
+        }),
     );
   });
 
   api.get("/integrations", async (c) => c.json(await core.db.select().from(integrations)));
+
+  api.post("/admin/integrations", async (c) => {
+    const body = AddServer.safeParse(await c.req.json());
+    if (!body.success) return c.json({ error: body.error.issues[0]?.message }, 400);
+    const r = await sys.integrations.add(body.data, c.get("user").id);
+    return c.json(r, r.ok ? 201 : r.code === "exists" ? 409 : 422);
+  });
+
+  api.delete("/admin/integrations/:id", async (c) => {
+    const r = await sys.integrations.remove(c.req.param("id"), c.get("user").id);
+    return c.json(r, r.ok ? 200 : r.code === "not_found" ? 404 : 422);
+  });
+
+  api.put("/admin/tools/:name", async (c) => {
+    const body = ToolReview.safeParse(await c.req.json());
+    if (!body.success) return c.json({ error: body.error.issues[0]?.message }, 400);
+    const r = await sys.integrations.review(c.req.param("name"), body.data, c.get("user").id);
+    return c.json(r, r.ok ? 200 : r.code === "not_found" ? 404 : 422);
+  });
+
+  api.get("/branding", async (c) => c.json(await readBranding()));
+  api.put("/admin/branding", async (c) => {
+    const body = Branding.safeParse(await c.req.json());
+    if (!body.success) return c.json({ error: body.error.issues[0]?.message }, 400);
+    await core.db
+      .insert(settings)
+      .values({ key: "branding", value: body.data })
+      .onConflictDoUpdate({ target: settings.key, set: { value: body.data } });
+    await core.txr.run((tx) =>
+      audit(
+        tx.tx,
+        { actor: { kind: "user", id: c.get("user").id }, action: "branding.updated", detail: body.data },
+        core.clock.now(),
+      ),
+    );
+    return c.json(body.data);
+  });
 
   // Inbound channels. In production these are the providers' webhooks.
   const receiveEmail = async (m: {
