@@ -15,6 +15,19 @@ import { TxRunner } from "./lib/tx";
 import { registerInternalTools } from "./tools/internal";
 import { ToolRegistry } from "./tools/registry";
 
+/**
+ * Live calls, registered by the call channel. The loop asks it whether a task is a call in
+ * progress: a call's replies are spoken, it waits for the caller instead of finishing, and its
+ * handoffs don't put the caller on hold.
+ */
+export interface CallHooks {
+  live(taskId: string): { callId: string; to: string } | null;
+  spoken(taskId: string, text: string): Promise<void>;
+  /** After a reply with no tool calls: "continue" if the caller said more meanwhile, else wait. */
+  afterTurn(taskId: string): Promise<"continue" | "stop">;
+  onCall(agentId: string): boolean;
+}
+
 export interface CoreDeps {
   db: Db;
   clock: Clock;
@@ -41,6 +54,8 @@ export class Core {
   readonly receipts: Receipts;
   /** Set by the system once the model is known: receipts mark mock-mode costs as illustrative. */
   mockModel = true;
+  /** Set by the call channel when the API starts. */
+  callHooks: CallHooks | null = null;
 
   constructor(d: CoreDeps) {
     this.db = d.db;

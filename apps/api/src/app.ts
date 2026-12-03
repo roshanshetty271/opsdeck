@@ -12,6 +12,7 @@ import { and, desc, eq, inArray, max, ne } from "drizzle-orm";
 import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import { z } from "zod";
+import { Calls } from "./channels/calls";
 import { Ingest } from "./channels/ingest";
 import {
   agents,
@@ -87,6 +88,8 @@ export function createApp(sys?: System, opts: AppOptions = {}) {
   });
   const ingest = new Ingest(core, router);
   const commands = new Commands(core, router);
+  const calls = new Calls(core, ingest);
+  void calls.recover().catch((e) => console.error("call recovery failed", e));
   const api = new Hono<{ Variables: { user: typeof users.$inferSelect } }>();
 
   // A role switcher stands in for login in v0.1: the UI sends the chosen user's ID.
@@ -415,6 +418,27 @@ export function createApp(sys?: System, opts: AppOptions = {}) {
     return c.json(
       await receiveEmail({ messageId: `<demo-${crypto.randomUUID().slice(0, 8)}@mail.example.com>`, ...b }),
     );
+  });
+  // Calls from the customer's phone. The browser does the speech; these carry the words.
+  api.post("/demo/customer/call", async (c) => {
+    const b = z.object({ from: z.string().min(3) }).parse(await c.req.json());
+    return c.json(await calls.start(b.from));
+  });
+  api.get("/calls/:id", (c) => {
+    const call = calls.get(c.req.param("id"));
+    return call ? c.json(call) : c.json({ error: "not found" }, 404);
+  });
+  api.post("/calls/:id/say", async (c) => {
+    const b = z.object({ text: z.string().max(2000) }).parse(await c.req.json());
+    const r = await calls.say(c.req.param("id"), b.text);
+    return c.json(r, r.ok ? 200 : 409);
+  });
+  api.post("/calls/:id/hangup", async (c) => c.json(await calls.hangUp(c.req.param("id"))));
+  api.post("/calls/voicemail", async (c) => {
+    const b = z
+      .object({ from: z.string().min(3), body: z.string().min(1).max(4000) })
+      .parse(await c.req.json());
+    return c.json(await calls.voicemail(b.from, b.body));
   });
   api.get("/demo/customer/:phone/texts", async (c) =>
     c.json(sys.stores.sms.conversation(decodeURIComponent(c.req.param("phone")))),
