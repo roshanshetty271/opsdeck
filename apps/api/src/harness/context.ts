@@ -1,4 +1,4 @@
-import type { Task, ToolResult } from "@opsdeck/shared";
+import { type Agent, outsideChatOnly, type Task, type ToolResult } from "@opsdeck/shared";
 import { eq, inArray } from "drizzle-orm";
 import type { Core } from "../core";
 import { type agents, cases, memories, tasks } from "../db/schema";
@@ -33,6 +33,7 @@ ${handoff}`;
 }
 
 export function toolSchemas(core: Core, agent: AgentRow): ToolSchema[] {
+  if (outsideChatOnly(agent as Pick<Agent, "role" | "agui">)) return []; // chat only until it passes the check
   const names = [...agent.tools, ...(agent.handoffTargets.length ? ["handoff"] : [])];
   return names
     .map((n) => core.tools.get(n))
@@ -124,7 +125,12 @@ export async function taskMessages(core: Core, task: Task): Promise<ChatMsg[]> {
     } else {
       const part = message.parts.find((p) => p.type === "tool_result");
       if (part?.type === "tool_result")
-        out.push({ role: "tool", toolCallId: part.result.toolCallId, content: formatResult(part.result) });
+        out.push({
+          role: "tool",
+          toolCallId: part.result.toolCallId,
+          content: formatResult(part.result),
+          status: part.result.status,
+        });
     }
   }
   return out;

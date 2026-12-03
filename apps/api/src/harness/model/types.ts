@@ -4,7 +4,7 @@ import type { ToolCall } from "@opsdeck/shared";
 export type ChatMsg =
   | { role: "user"; content: string }
   | { role: "assistant"; content: string | null; toolCalls?: ToolCall[]; reasoning?: ReasoningData }
-  | { role: "tool"; toolCallId: string; content: string };
+  | { role: "tool"; toolCallId: string; content: string; status?: string };
 
 export interface ReasoningData {
   provider: string;
