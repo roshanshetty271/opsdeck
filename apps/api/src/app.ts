@@ -148,6 +148,9 @@ export function createApp(sys?: System, opts: { webDist?: string } = {}) {
       stream.onAbort(() => {
         off();
       });
+      // Send a byte at once: proxies (Vite's included) hold the headers until the body starts,
+      // and the browser reports the stream open only when they arrive.
+      await stream.write(": connected\nretry: 3000\n\n");
       for (const e of await core.bus.since(last)) {
         await stream.writeSSE({ id: String(e.seq), data: JSON.stringify(e) });
         last = e.seq;

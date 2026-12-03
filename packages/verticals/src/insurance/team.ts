@@ -15,7 +15,7 @@ export const team: Agent[] = [
     name: "Lead",
     job: "Opens cases, plans, hands off and closes them",
     avatar: "🧭",
-    color: "#4f46e5",
+    color: "#5a5fc8",
     pinned: true,
     tools: ["update_case", "add_note", "recall_customer", "search_past_cases"],
     handoffTargets: ["intake", "portal", "comms", "phone"],
@@ -28,7 +28,7 @@ export const team: Agent[] = [
     name: "Intake",
     job: "Gathers the facts from the CRM, email and documents",
     avatar: "🔎",
-    color: "#0891b2",
+    color: "#2b8aa3",
     tools: [
       "search_customers",
       "get_customer",
@@ -50,7 +50,7 @@ export const team: Agent[] = [
     name: "Portal",
     job: "Works the carrier portal in its own browser",
     avatar: "🌐",
-    color: "#16a34a",
+    color: "#3e9463",
     tools: [
       "portal_find_record",
       "portal_open_record",
@@ -68,7 +68,7 @@ export const team: Agent[] = [
     name: "Comms",
     job: "Writes to customers by email and text",
     avatar: "✉️",
-    color: "#db2777",
+    color: "#c25680",
     tools: ["draft_email", "send_email", "send_sms", "get_conversation"],
     handoffTargets: [],
     instructions:
@@ -80,7 +80,7 @@ export const team: Agent[] = [
     name: "Phone",
     job: "Answers and makes calls",
     avatar: "📞",
-    color: "#ea580c",
+    color: "#cf7034",
     tools: ["search_customers", "get_customer", "get_document"],
     handoffTargets: ["portal", "comms"],
     instructions:

@@ -19,3 +19,9 @@ export const duration = (ms: number) => {
 };
 
 export const cx = (...xs: (string | false | null | undefined)[]) => xs.filter(Boolean).join(" ");
+
+/** "just now", "5m ago": for sentences, where `ago` alone reads "now ago". */
+export const since = (iso: string) => {
+  const a = ago(iso);
+  return a === "now" ? "just now" : `${a} ago`;
+};

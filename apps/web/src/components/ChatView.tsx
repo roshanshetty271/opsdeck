@@ -1,8 +1,20 @@
 import type { Message } from "@opsdeck/shared";
-import { Globe, Monitor, Play, Send, Users, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  ArrowUp,
+  AtSign,
+  CalendarClock,
+  CornerUpLeft,
+  Lock,
+  Mail,
+  Monitor,
+  Phone,
+  Play,
+  Sparkles,
+  X,
+} from "lucide-react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../lib/api";
-import { ago, cx, time } from "../lib/format";
+import { cx, duration, since, time } from "../lib/format";
 import { useStore } from "../lib/store";
 import { AgentAvatar, StatusPill, UserAvatar } from "./Avatar";
 import { MessageList } from "./Messages";
@@ -39,6 +51,15 @@ function Composer({
     if (replyTo) ref.current?.focus();
   }, [replyTo]);
 
+  // Grow with the text, up to a cap.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-measure when the text changes
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 180)}px`;
+  }, [text]);
+
   const send = async () => {
     const body = text.trim();
     if (!body || sending) return;
@@ -56,79 +77,135 @@ function Composer({
     }
   };
 
+  const replyText = replyTo?.parts.find((p) => p.type === "text");
+  const showExamples = direct && memberAgents[0]?.role === "lead" && !text;
+
   return (
-    <div className="border-line border-t bg-panel px-5 pt-2.5 pb-3">
-      {replyTo && (
-        <div className="mb-1.5 flex items-center gap-2 rounded-lg bg-stone-50 px-2.5 py-1 text-[12px] text-muted">
-          Replying to {replyTo.author.kind === "agent" ? agents[replyTo.author.id]?.name : "message"}
-          <button
-            type="button"
-            onClick={clearReply}
-            className="ml-auto text-faint hover:text-ink"
-            aria-label="Cancel reply"
-          >
-            <X size={13} />
-          </button>
-        </div>
-      )}
-      {suggestions.length > 0 && (
-        <div className="mb-1.5 flex gap-1">
-          {suggestions.map((a) => (
-            <button
-              key={a.id}
-              type="button"
-              onClick={() => setText(text.replace(/@\w*$/, `@${a.name} `))}
-              className="flex items-center gap-1.5 rounded-full border border-line bg-white px-2 py-0.5 text-[12.5px] hover:border-stone-400"
-            >
-              <AgentAvatar id={a.id} size={18} showStatus={false} /> {a.name}
-            </button>
-          ))}
-        </div>
-      )}
-      <div className="flex items-end gap-2 rounded-xl border border-line bg-white px-3 py-2 focus-within:border-stone-400">
-        <textarea
-          ref={ref}
-          rows={1}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
-              e.preventDefault();
-              void send();
-            }
-          }}
-          placeholder={
-            direct
-              ? `Message ${memberAgents[0]?.name}: ask for status, give new work, or say "stop T-12"`
-              : "Message the group. Type @ to pick an agent, or reply to one."
-          }
-          className="max-h-40 min-h-[24px] flex-1 resize-none bg-transparent text-[14px] outline-none placeholder:text-faint"
-        />
-        <button
-          type="button"
-          onClick={() => void send()}
-          disabled={!text.trim() || sending}
-          className="rounded-lg bg-ink p-1.5 text-white disabled:opacity-30"
-          aria-label="Send"
+    <div className="relative px-6 pb-4">
+      <div className="pointer-events-none absolute inset-x-0 -top-8 h-8 bg-gradient-to-t from-white to-transparent" />
+      <div className="mx-auto max-w-[820px]">
+        {showExamples && examples.length > 1 && (
+          <div className="mb-2 flex flex-wrap gap-1.5">
+            {examples.slice(1).map((ex) => (
+              <button
+                key={ex}
+                type="button"
+                onClick={() => {
+                  setText(ex);
+                  ref.current?.focus();
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-sunken px-2.5 py-1 text-[12px] text-muted ring-1 ring-line ring-inset hover:bg-white hover:text-ink hover:shadow-card"
+              >
+                <Sparkles size={12} className="text-faint" />
+                {ex}
+              </button>
+            ))}
+          </div>
+        )}
+        {suggestions.length > 0 && (
+          <div className="pop-in mb-2 inline-flex gap-1 rounded-xl bg-panel p-1 shadow-raised ring-1 ring-line">
+            {suggestions.map((a) => (
+              <button
+                key={a.id}
+                type="button"
+                onClick={() => {
+                  setText(text.replace(/@\w*$/, `@${a.name} `));
+                  ref.current?.focus();
+                }}
+                className="flex items-center gap-2 rounded-lg px-2 py-1 text-[13px] hover:bg-sunken"
+              >
+                <AgentAvatar id={a.id} size={20} showStatus={false} />
+                <span className="font-medium">{a.name}</span>
+                <span className="text-[11.5px] text-faint">{a.job.split(" ").slice(0, 3).join(" ")}…</span>
+              </button>
+            ))}
+          </div>
+        )}
+        <div
+          className={cx(
+            "rounded-2xl bg-panel shadow-raised ring-1 ring-line transition-shadow focus-within:shadow-pop focus-within:ring-line-strong",
+            sending && "opacity-80",
+          )}
         >
-          <Send size={15} />
-        </button>
-      </div>
-      {error && <div className="mt-1 text-[12px] text-red-700">{error}</div>}
-      {direct && memberAgents[0]?.role === "lead" && !text && (
-        <div className="mt-2 flex flex-wrap gap-1.5">
-          {examples.slice(1).map((ex) => (
+          {replyTo && (
+            <div className="flex items-center gap-2 border-line border-b px-3.5 py-2 text-[12px] text-muted">
+              <CornerUpLeft size={13} className="text-faint" />
+              <span className="shrink-0">
+                Replying to{" "}
+                <b className="font-medium text-ink">
+                  {replyTo.author.kind === "agent" ? agents[replyTo.author.id]?.name : "message"}
+                </b>
+              </span>
+              {replyText?.type === "text" && <span className="truncate text-faint">{replyText.text}</span>}
+              <button
+                type="button"
+                onClick={clearReply}
+                className="ml-auto grid h-5 w-5 shrink-0 place-items-center rounded text-faint hover:bg-sunken hover:text-ink"
+                aria-label="Cancel reply"
+              >
+                <X size={13} />
+              </button>
+            </div>
+          )}
+          <div className="flex items-end gap-2 py-2 pr-2 pl-4">
+            <textarea
+              ref={ref}
+              rows={1}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  void send();
+                }
+              }}
+              aria-label="Message"
+              placeholder={
+                direct
+                  ? `Message ${memberAgents[0]?.name}: ask for status, give new work, or say "stop T-12"`
+                  : "Message the group. Type @ to pick an agent, or reply to one."
+              }
+              className="max-h-[180px] min-h-[24px] flex-1 resize-none bg-transparent py-1.5 text-[14px] leading-relaxed outline-none placeholder:text-faint"
+            />
+            {!direct && (
+              <button
+                type="button"
+                onClick={() => {
+                  setText(`${text}${text && !text.endsWith(" ") ? " " : ""}@`);
+                  ref.current?.focus();
+                }}
+                className="mb-0.5 grid h-8 w-8 place-items-center rounded-lg text-faint hover:bg-sunken hover:text-ink"
+                aria-label="Mention an agent"
+                title="Mention an agent"
+              >
+                <AtSign size={16} />
+              </button>
+            )}
             <button
-              key={ex}
               type="button"
-              onClick={() => setText(ex)}
-              className="rounded-full border border-line bg-white px-2.5 py-0.5 text-[12px] text-muted hover:text-ink"
+              onClick={() => void send()}
+              disabled={!text.trim() || sending}
+              className="mb-0.5 grid h-8 w-8 place-items-center rounded-lg bg-ink text-white shadow-card hover:bg-ink-soft disabled:bg-stone-200 disabled:text-stone-400 disabled:shadow-none"
+              aria-label="Send"
             >
-              {ex}
+              <ArrowUp size={16} style={{ strokeWidth: 2.25 }} />
             </button>
-          ))}
+          </div>
         </div>
-      )}
+        <div className="mt-1.5 flex items-center px-1 text-[11px] text-faint">
+          {error ? (
+            <span className="text-red-700">{error}</span>
+          ) : (
+            <span>
+              <kbd className="font-sans font-medium text-muted">Enter</kbd> to send ·{" "}
+              <kbd className="font-sans font-medium text-muted">Shift + Enter</kbd> for a new line
+            </span>
+          )}
+          <span className="ml-auto inline-flex items-center gap-1">
+            <Lock size={10} /> Risky actions wait for approval
+          </span>
+        </div>
+      </div>
     </div>
   );
 }
@@ -147,32 +224,43 @@ function AgentScreen({ agentIds, onClose }: { agentIds: string[]; onClose: () =>
   const sc = id ? screens[id] : undefined;
   if (!id || !sc) return null;
   const st = status[id];
+  const live = st?.status === "working" || st?.status === "on_call";
   const task = st?.taskId ? tasks[st.taskId] : undefined;
   return (
-    <aside className="slide-in flex h-full w-[440px] shrink-0 flex-col border-line border-l bg-panel">
-      <div className="flex items-center gap-2 border-line border-b px-4 py-2.5">
-        <Monitor size={15} className="text-muted" />
-        <span className="font-medium text-[13.5px]">{agents[id]?.name}'s screen</span>
-        <StatusPill id={id} />
+    <aside className="slide-in flex h-full w-[460px] shrink-0 flex-col overflow-hidden rounded-2xl bg-panel shadow-panel">
+      <div className="flex items-center gap-2.5 px-4 pt-3.5 pb-3">
+        <AgentAvatar id={id} size={28} showStatus={false} />
+        <div className="min-w-0 leading-tight">
+          <div className="font-semibold text-[13.5px]">{agents[id]?.name}'s screen</div>
+          <div className="text-[11.5px] text-muted">
+            {sc.screen.kind === "browser" ? "Its own browser" : "Live call"} · updated {since(sc.at)}
+          </div>
+        </div>
+        {live && (
+          <span className="inline-flex items-center gap-1.5 rounded-md bg-red-50 px-1.5 py-0.5 font-semibold text-[10px] text-red-700 tracking-wider ring-1 ring-red-200/70 ring-inset">
+            <span className="h-1.5 w-1.5 rounded-full bg-red-500 pulse-dot" />
+            LIVE
+          </span>
+        )}
         <button
           type="button"
           onClick={onClose}
-          className="ml-auto rounded p-1 text-faint hover:bg-stone-100 hover:text-ink"
+          className="ml-auto grid h-7 w-7 place-items-center rounded-lg text-faint hover:bg-sunken hover:text-ink"
           aria-label="Close screen"
         >
           <X size={15} />
         </button>
       </div>
       {withScreen.length > 1 && (
-        <div className="flex gap-1 border-line border-b px-3 py-1.5">
+        <div className="mx-4 mb-3 flex gap-1 rounded-xl bg-sunken p-1 ring-1 ring-line ring-inset">
           {withScreen.map((a) => (
             <button
               key={a}
               type="button"
               onClick={() => setPick(a)}
               className={cx(
-                "flex items-center gap-1 rounded-md px-2 py-0.5 text-[12px]",
-                a === id ? "bg-stone-100 font-medium" : "text-muted",
+                "flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-1 text-[12px]",
+                a === id ? "bg-panel font-medium text-ink shadow-card" : "text-muted hover:text-ink",
               )}
             >
               <AgentAvatar id={a} size={16} showStatus={false} />
@@ -181,41 +269,68 @@ function AgentScreen({ agentIds, onClose }: { agentIds: string[]; onClose: () =>
           ))}
         </div>
       )}
-      <div className="flex-1 overflow-y-auto p-3">
+      <div className="flex-1 overflow-y-auto px-4 pb-4">
         {sc.screen.kind === "browser" && (
-          <div className="overflow-hidden rounded-lg border border-line shadow-sm">
-            <div className="flex items-center gap-1.5 border-line border-b bg-stone-50 px-2.5 py-1.5">
-              <span className="h-2.5 w-2.5 rounded-full bg-red-300" />
-              <span className="h-2.5 w-2.5 rounded-full bg-amber-300" />
-              <span className="h-2.5 w-2.5 rounded-full bg-emerald-300" />
-              <div className="ml-2 flex min-w-0 flex-1 items-center gap-1 rounded bg-white px-2 py-0.5 font-mono text-[11px] text-muted">
-                <Globe size={11} className="shrink-0" />
-                <span className="truncate">{sc.screen.url.replace(/^https?:\/\//, "")}</span>
+          <>
+            <div className="overflow-hidden rounded-xl bg-stone-100 shadow-raised ring-1 ring-black/[0.07]">
+              <div className="flex items-center gap-1.5 px-3 py-2">
+                <span className="h-2.5 w-2.5 rounded-full bg-[#ff5f57]/80" />
+                <span className="h-2.5 w-2.5 rounded-full bg-[#febc2e]/80" />
+                <span className="h-2.5 w-2.5 rounded-full bg-[#28c840]/80" />
+                <div className="ml-2 flex min-w-0 flex-1 items-center gap-1.5 rounded-md bg-white px-2 py-1 font-mono text-[10.5px] text-muted ring-1 ring-black/[0.05]">
+                  <Lock size={10} className="shrink-0 text-faint" />
+                  <span className="truncate">{sc.screen.url.replace(/^https?:\/\//, "")}</span>
+                </div>
               </div>
+              <img
+                src={sc.screen.screenshot}
+                alt={sc.screen.caption}
+                className="block w-full border-black/[0.06] border-t bg-white"
+              />
             </div>
-            <img src={sc.screen.screenshot} alt={sc.screen.caption} className="block w-full" />
-          </div>
-        )}
-        {sc.screen.kind === "browser" && (
-          <div className="mt-2 text-[12.5px] text-muted">{sc.screen.caption}</div>
+            <div className="mt-3 flex items-start gap-2 text-[12.5px] text-ink-soft leading-relaxed">
+              <Monitor size={14} className="mt-0.5 shrink-0 text-faint" />
+              {sc.screen.caption}
+            </div>
+          </>
         )}
         {sc.screen.kind === "call" && (
-          <div className="space-y-2">
+          <div className="space-y-2.5">
+            <div className="flex items-center gap-2 rounded-xl bg-gradient-to-b from-orange-50 to-white px-3 py-2.5 ring-1 ring-orange-200/60">
+              <span className="grid h-8 w-8 place-items-center rounded-full bg-orange-500 text-white">
+                <Phone size={15} />
+              </span>
+              <span className="font-medium text-[13px]">Call in progress</span>
+            </div>
             {sc.screen.transcript.map((l, i) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: transcript lines are append-only
-              <div key={`${i}-${l.who}`} className="text-[13px]">
-                <b>{l.who}:</b> {l.text}
+              <div key={`${i}-${l.who}`} className="text-[13px] leading-relaxed">
+                <div className="font-medium text-[11.5px] text-muted">{l.who}</div>
+                {l.text}
               </div>
             ))}
           </div>
         )}
         {task && (
-          <div className="mt-3 rounded-lg bg-stone-50 px-3 py-2 text-[12px] text-muted">
-            <span className="font-mono">{task.id}</span> {task.title} · updated {ago(sc.at)} ago
+          <div className="mt-4 flex items-center gap-2 rounded-xl bg-sunken px-3 py-2.5 text-[12px] ring-1 ring-line ring-inset">
+            <span className="rounded bg-white px-1.5 py-0.5 font-mono text-[11px] text-muted ring-1 ring-line">
+              {task.id}
+            </span>
+            <span className="min-w-0 flex-1 truncate text-ink-soft">{task.title}</span>
+            <StatusPill id={id} />
           </div>
         )}
       </div>
     </aside>
+  );
+}
+
+function Chip({ children, icon }: { children: ReactNode; icon?: ReactNode }) {
+  return (
+    <span className="inline-flex min-w-0 items-center gap-1 rounded-md bg-sunken px-1.5 py-0.5 text-[11.5px] text-muted ring-1 ring-line ring-inset">
+      {icon}
+      <span className="truncate">{children}</span>
+    </span>
   );
 }
 
@@ -227,6 +342,7 @@ export function ChatView() {
   const kase = useStore((s) => (chat?.caseId ? s.cases[chat.caseId] : undefined));
   const screens = useStore((s) => s.screens);
   const count = useStore((s) => s.messages[chatId]?.length ?? 0);
+  const loaded = useStore((s) => !!s.messages[chatId]);
   const typing = useStore((s) => s.typing[chatId]?.text.length ?? 0);
   const [replyTo, setReplyTo] = useState<Message | null>(null);
   const [hideScreen, setHideScreen] = useState(false);
@@ -274,66 +390,133 @@ export function ChatView() {
     if (lastScreen) setHideScreen(false);
   }, [lastScreen]);
 
-  if (!chat) return <div className="flex-1" />;
+  if (!chat) return <div className="flex-1 rounded-2xl bg-panel shadow-panel" />;
   const direct = chat.kind === "direct";
   const agent = direct ? agents[agentIds[0]!] : undefined;
-  const showScreen = !hideScreen && agentIds.some((id) => screens[id]);
+  const hasScreen = agentIds.some((id) => screens[id]);
+  const showScreen = !hideScreen && hasScreen;
+  const open = kase && kase.status !== "closed";
+  const dueIn = kase?.deadline ? Date.parse(kase.deadline) - Date.now() : null;
 
   return (
-    <div className="flex h-full min-w-0 flex-1">
-      <div className="flex h-full min-w-0 flex-1 flex-col bg-panel">
-        <header className="flex items-center gap-3 border-line border-b px-5 py-2.5">
+    <div className="flex h-full min-w-0 flex-1 gap-2">
+      <section className="flex h-full min-w-0 flex-1 flex-col overflow-hidden rounded-2xl bg-panel shadow-panel">
+        <header className="flex items-center gap-3 border-line border-b px-5 py-3">
           {direct && agent ? (
-            <AgentAvatar id={agent.id} size={36} />
+            <AgentAvatar id={agent.id} size={38} />
           ) : (
-            <Users size={18} className="text-muted" />
-          )}
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <span className="truncate font-semibold text-[15px]">{chat.title}</span>
-              {direct && agent && <StatusPill id={agent.id} />}
+            <div className="relative h-[38px] w-[38px] shrink-0">
+              {agentIds.slice(0, 3).map((id, i) => (
+                <div
+                  key={id}
+                  className="absolute rounded-[8px] ring-2 ring-white"
+                  style={{ left: [0, 14, 5][i], top: [0, 5, 15][i], zIndex: 3 - i }}
+                >
+                  <AgentAvatar id={id} size={23} showStatus={false} />
+                </div>
+              ))}
             </div>
-            <div className="truncate text-[12px] text-muted">
-              {direct && agent
-                ? agent.job
-                : kase
-                  ? `${kase.contact.name}${kase.contact.email ? ` · ${kase.contact.email}` : ""}${kase.contact.phone ? ` · ${kase.contact.phone}` : ""}${kase.deadline && kase.status !== "closed" ? ` · due ${time(kase.deadline)}` : ""}`
-                  : `${agentIds.length} agents`}
+          )}
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2">
+              <h1 className="truncate font-semibold text-[15.5px] tracking-[-0.015em]">{chat.title}</h1>
+              {direct && agent && <StatusPill id={agent.id} />}
+              {kase && (
+                <span
+                  className={cx(
+                    "inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-px font-medium text-[10.5px] ring-1 ring-inset",
+                    open
+                      ? "bg-sky-50 text-sky-800 ring-sky-200/70"
+                      : "bg-stone-100 text-stone-600 ring-stone-200",
+                  )}
+                >
+                  <span className="font-mono">{kase.id}</span> · {open ? "Open" : "Closed"}
+                </span>
+              )}
+            </div>
+            <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[12px] text-muted">
+              {direct && agent ? (
+                <span className="truncate">{agent.job}</span>
+              ) : kase ? (
+                <>
+                  <span className="truncate font-medium text-ink-soft">{kase.contact.name}</span>
+                  {kase.contact.email && <Chip icon={<Mail size={11} />}>{kase.contact.email}</Chip>}
+                  {kase.contact.phone && <Chip icon={<Phone size={11} />}>{kase.contact.phone}</Chip>}
+                  {open && dueIn !== null && (
+                    <span
+                      className={cx(
+                        "inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[11.5px] ring-1 ring-inset",
+                        dueIn < 3_600_000
+                          ? "bg-amber-50 text-amber-800 ring-amber-200/70"
+                          : "bg-sunken text-muted ring-line",
+                      )}
+                      title={`Due ${time(kase.deadline!)}`}
+                    >
+                      <CalendarClock size={11} />
+                      {dueIn > 0 ? `Due in ${duration(dueIn)}` : "Overdue"}
+                    </span>
+                  )}
+                </>
+              ) : (
+                <span>{agentIds.length} agents</span>
+              )}
             </div>
           </div>
           {!direct && (
-            <div className="ml-auto flex items-center -space-x-1.5">
-              {agentIds.map((id) => (
-                <div key={id} className="rounded-full ring-2 ring-white">
-                  <AgentAvatar id={id} size={26} />
-                </div>
-              ))}
+            <div className="flex items-center -space-x-1">
               {chat.members
                 .filter((m) => m.kind === "user")
                 .slice(0, 3)
                 .map((m) => (
-                  <div key={m.id} className="rounded-full ring-2 ring-white">
+                  <div key={m.id} className="rounded-[10px] ring-2 ring-white">
                     <UserAvatar name={users.find((u) => u.id === m.id)?.name ?? "?"} size={26} />
                   </div>
                 ))}
             </div>
           )}
-          {!showScreen && agentIds.some((id) => screens[id]) && (
+          {!showScreen && hasScreen && (
             <button
               type="button"
               onClick={() => setHideScreen(false)}
-              className="ml-2 flex items-center gap-1 rounded-lg border border-line px-2 py-1 text-[12px] text-muted hover:text-ink"
+              className="flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[12.5px] text-muted ring-1 ring-line hover:bg-sunken hover:text-ink"
             >
-              <Monitor size={13} /> Screen
+              <Monitor size={14} /> Show screen
             </button>
           )}
         </header>
         <div ref={scroller} className="flex-1 overflow-y-auto">
-          <MessageList chatId={chatId} onReply={setReplyTo} />
-          {count === 0 && agent?.role === "lead" && <EmptyLead />}
+          <div>
+            {loaded ? (
+              <MessageList chatId={chatId} onReply={setReplyTo} />
+            ) : (
+              <div className="mx-auto max-w-[820px] space-y-5 px-6 py-6">
+                {[0.9, 0.6, 0.75].map((w) => (
+                  <div key={w} className="flex gap-3">
+                    <div className="shimmer h-9 w-9 shrink-0 rounded-[11px]" />
+                    <div className="flex-1 space-y-2 pt-1">
+                      <div className="shimmer h-3 w-24 rounded" />
+                      <div className="shimmer h-3 rounded" style={{ width: `${w * 100}%` }} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+            {loaded && count === 0 && agent?.role === "lead" && <EmptyLead />}
+            {loaded && count === 0 && agent && agent.role !== "lead" && (
+              <div className="mx-auto mt-24 max-w-sm px-6 text-center">
+                <div className="inline-block">
+                  <AgentAvatar id={agent.id} size={52} showStatus={false} />
+                </div>
+                <div className="mt-3 font-semibold text-[15px]">{agent.name} hasn't had work yet</div>
+                <p className="mt-1 text-[13px] text-muted leading-relaxed">
+                  {agent.job}. Lead hands it tasks from cases, or you can message it here.
+                </p>
+              </div>
+            )}
+          </div>
         </div>
         <Composer chatId={chatId} replyTo={replyTo} clearReply={() => setReplyTo(null)} />
-      </div>
+      </section>
       {showScreen && <AgentScreen agentIds={agentIds} onClose={() => setHideScreen(true)} />}
     </div>
   );
@@ -341,25 +524,61 @@ export function ChatView() {
 
 function EmptyLead() {
   const [busy, setBusy] = useState(false);
+  const agents = useStore((s) => Object.values(s.agents));
+  const steps = [
+    ["A customer emails", "Lead opens a case and a group chat"],
+    ["The team works it", "Intake reads, Portal files, Comms drafts"],
+    ["You approve", "Anything risky waits for a person"],
+  ] as const;
   return (
-    <div className="mx-auto mt-16 max-w-md px-6 text-center">
-      <div className="text-[28px]">🧭</div>
-      <div className="mt-2 font-semibold text-[16px]">Lead briefs you here</div>
-      <p className="mt-1 text-[13.5px] text-muted">
-        New emails, texts and calls open cases with their own group chats. Lead hands the work to the team,
-        and anything that needs a person lands in Needs you.
-      </p>
-      <button
-        type="button"
-        disabled={busy}
-        onClick={async () => {
-          setBusy(true);
-          await api("/demo/start", { method: "POST", body: {} });
-        }}
-        className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-accent px-3.5 py-2 font-medium text-[13px] text-white hover:opacity-90 disabled:opacity-50"
-      >
-        <Play size={14} /> Play the demo: Jordan Smith's email arrives
-      </button>
+    <div className="relative mx-auto mt-10 max-w-[620px] px-6 pb-10">
+      <div className="dot-grid absolute inset-x-6 top-0 h-56 rounded-3xl [mask-image:radial-gradient(ellipse_at_center,black_30%,transparent_72%)]" />
+      <div className="relative flex flex-col items-center pt-10 text-center">
+        <div className="flex items-center -space-x-2">
+          {agents.map((a, i) => (
+            <div
+              key={a.id}
+              className="fade-in rounded-[14px] ring-4 ring-white"
+              style={{
+                animationDelay: `${i * 60}ms`,
+                transform: `translateY(${[6, 0, -4, 0, 6][i] ?? 0}px)`,
+              }}
+            >
+              <AgentAvatar id={a.id} size={46} showStatus={false} />
+            </div>
+          ))}
+        </div>
+        <h2 className="mt-6 font-semibold text-[22px] tracking-[-0.025em] [text-wrap:balance]">
+          Your team is ready. Lead briefs you here.
+        </h2>
+        <p className="mt-2 max-w-[440px] text-[13.5px] text-muted leading-relaxed [text-wrap:pretty]">
+          New emails, texts and calls open cases with their own group chats. Lead hands the work to the team,
+          and anything that needs a person lands in Needs you.
+        </p>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            await api("/demo/start", { method: "POST", body: {} });
+          }}
+          className="group mt-6 inline-flex items-center gap-2 rounded-xl bg-ink py-2.5 pr-4 pl-3 font-medium text-[13.5px] text-white shadow-raised hover:bg-ink-soft disabled:opacity-60"
+        >
+          <span className="grid h-6 w-6 place-items-center rounded-lg bg-white/15">
+            <Play size={12} className="fill-current" />
+          </span>
+          {busy ? "Starting the demo…" : "Play the demo: Jordan Smith's email arrives"}
+        </button>
+      </div>
+      <ol className="relative mt-10 grid grid-cols-3 gap-px overflow-hidden rounded-2xl bg-line ring-1 ring-line">
+        {steps.map(([title, body], i) => (
+          <li key={title} className="bg-panel px-4 py-3.5">
+            <div className="tnum font-mono text-[11px] text-faint">0{i + 1}</div>
+            <div className="mt-1 font-medium text-[13px]">{title}</div>
+            <div className="mt-0.5 text-[12px] text-muted leading-snug">{body}</div>
+          </li>
+        ))}
+      </ol>
     </div>
   );
 }
