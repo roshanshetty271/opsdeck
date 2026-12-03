@@ -355,3 +355,12 @@ One coding agent, Claude Code, builds it contracts first: shared schemas change 
 
 ### 43. Reconcile checks are hidden tools named `reconcile_<tool>`
 **Decision:** each reconcilable write tool's server also exposes `reconcile_<tool>`, which takes the idempotency key and reports found, or not found and whether that answer is authoritative. No agent's allowlist includes them; only the gateway calls them. The idempotency key and the case reply-to address travel in MCP request metadata.
+
+### 44. Lead owns call cases; Phone's call is its child task
+**Decision:** a call opens or joins the caller's case like a text does, but Lead stays the case owner. The call itself is a Phone task created as Lead's child, with Lead waiting on it. While the caller is on the line, Phone's replies are spoken (and count as reaching the customer), its handoffs run without putting the caller on hold, and between sentences its task waits for the caller. After the hang-up Phone waits for the work it handed off, sums it up, and Lead notes the call in the CRM and closes the case. A caller with several open cases joins the newest one, because a caller can't wait on a "which case?" question.
+**Why:** PLAN section 3 had Phone own call cases, but Phone has no write tools (it can't add the CRM note or close a case), and giving it some would break "Phone can talk, but can't change a record". Lead already wraps up every other case.
+**Restart:** live calls don't survive a restart. A Phone task still waiting on a call is told the call dropped and finishes like a hang-up.
+
+### 45. A task whose outside writes all failed ends failed
+**Decision:** when a task tried to change something outside OpsDeck (a send, a submit, a write) and none of those calls went through (blocked by policy, failed, timed out), the task ends `failed` with the reason, whatever its last words were. A task that got at least one write through, say an email after a blocked text, did its job another way and finishes normally.
+**Why:** a text blocked by quiet hours left Comms `done` with the words "Not sent", so the agent that handed it the work told the team the customer had the claim number and Lead closed the case. Whether work happened is a fact in the tool results; it shouldn't depend on a cheap model reading its teammate's prose correctly (decision 4's rule that safety lives in the harness, not the model).
