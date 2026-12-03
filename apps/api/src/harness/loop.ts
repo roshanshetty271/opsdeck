@@ -8,6 +8,8 @@ import { type AgentRow, systemPrompt, taskMessages, toolSchemas } from "./contex
 import type { ModelAdapter } from "./model/types";
 
 export const STEP_BUDGET = 25;
+/** A phone call is a conversation: every exchange is a step. */
+export const CALL_STEP_BUDGET = 80;
 const MAX_BAD_STEPS = 2;
 
 export type StepOutcome = "continue" | "stop";
@@ -69,8 +71,9 @@ export class AgentLoop {
     await this.reportChildren(task);
 
     // 3. One model call.
-    if (task.saved.step >= STEP_BUDGET) {
-      await this.failTask(task, `Stopped after ${STEP_BUDGET} steps without finishing.`);
+    const budget = (task.saved.notes ?? "").includes("call:") ? CALL_STEP_BUDGET : STEP_BUDGET;
+    if (task.saved.step >= budget) {
+      await this.failTask(task, `Stopped after ${budget} steps without finishing.`);
       return "stop";
     }
     const agent = await this.agent(task.agentId);
@@ -115,18 +118,22 @@ export class AgentLoop {
     if (res.reasoning)
       parts.push({ type: "reasoning", provider: res.reasoning.provider, data: res.reasoning.data });
     if (!parts.length) parts.push({ type: "text", text: "(no reply)" });
+    // On a live call the reply is spoken to the caller; the chat shows it once, as the call line.
+    const call = core.callHooks?.live(task.id) ?? null;
     await core.chats.post({
       chatId: task.chatId,
       author: { kind: "agent", id: agent.id },
       origin: "agent",
       taskId: task.id,
       modelRole: "assistant",
-      folded: !res.text,
+      folded: !res.text || !!call,
       parts,
     });
     await core.scheduler.saveState(task.id, { step: task.saved.step + 1 });
+    if (call && res.text) await core.callHooks!.spoken(task.id, res.text);
 
     if (!res.toolCalls.length) {
+      if (call) return core.callHooks!.afterTurn(task.id);
       await this.finishTask(task, res.text);
       return "stop";
     }
@@ -158,7 +165,8 @@ export class AgentLoop {
         return "stop";
       }
     }
-    if (handoffs.length) {
+    // A caller is never put on hold for teammates: a call's handoffs run while the call goes on.
+    if (handoffs.length && !this.core.callHooks?.live(ctx.task.id)) {
       const live = await this.core.db
         .select()
         .from(tasks)
@@ -348,6 +356,15 @@ export class AgentLoop {
   }
 
   private async finishTask(task: Task, text: string) {
+    // Work it handed off is still going (a call's handoffs run while it talks): wait for it.
+    const open = await this.core.db
+      .select({ id: tasks.id })
+      .from(tasks)
+      .where(and(eq(tasks.parentId, task.id), inArray(tasks.state, ["queued", "running", "waiting"])));
+    if (open.length) {
+      await this.core.scheduler.wait(task.id, "child", open.map((t) => t.id).join(","));
+      return;
+    }
     // A person turned down this task's action (or the approval lapsed) and nothing later replaced
     // it: the job wasn't done. The task fails, so work that depends on it stops instead of, say,
     // emailing a customer a confirmation for a change that never happened.
