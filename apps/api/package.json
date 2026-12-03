@@ -4,11 +4,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "bun --watch src/index.ts",
-    "start": "bun src/index.ts",
+    "dev": "bun --env-file=../../.env --watch src/index.ts",
+    "start": "bun --env-file=../../.env src/index.ts",
     "typecheck": "tsc -p .",
     "test": "vitest run",
-    "bakeoff": "bun bakeoff/run.ts"
+    "bakeoff": "bun --env-file=../../.env bakeoff/run.ts"
   },
   "dependencies": {
     "@ag-ui/core": "1.0.4",

@@ -3,7 +3,7 @@
  * as one agent holding every tool, and report pass rate, cost and steps. A scripted approver
  * plays the person: it approves what a careful approver would and rejects the rest.
  *
- *   bun bakeoff/run.ts                      # mock mode: checks the harness, costs nothing
+ *   bun run bakeoff                         # mock mode: checks the harness, costs nothing
  *   OPSDECK_LLM_API_KEY=... BAKEOFF_MODELS="deepseek/deepseek-v4.1-flash-1017,openai/gpt-5-nano" \
  *     BAKEOFF_RUNS=3 bun bakeoff/run.ts     # real models: spends money on the provider account
  *
@@ -236,12 +236,22 @@ const repeat = Number(process.env.BAKEOFF_RUNS ?? 1);
 const only = process.env.BAKEOFF_SCENARIOS?.split(",");
 
 const results: Outcome[] = [];
-for (const model of models)
-  for (const mode of modes)
-    for (const sc of SCENARIOS.filter((x) => !only || only.includes(x.id)))
-      for (let i = 0; i < repeat; i++) {
+// A hard spend cap. Rounds go model by model, so stopping early still compares like with like.
+const cap = Number(process.env.BAKEOFF_MAX_USD ?? (key ? 1 : Number.POSITIVE_INFINITY));
+let spent = 0;
+let capped = false;
+rounds: for (let i = 0; i < repeat; i++)
+  for (const model of models)
+    for (const mode of modes)
+      for (const sc of SCENARIOS.filter((x) => !only || only.includes(x.id))) {
+        if (spent >= cap) {
+          capped = true;
+          console.log(`Stopped: spent $${spent.toFixed(4)}, at the $${cap} cap.`);
+          break rounds;
+        }
         const r = await play(model, mode, sc, key);
         results.push(r);
+        spent += r.costUsd;
         console.log(
           `${r.passed ? "PASS" : "FAIL"} ${model} ${mode} ${sc.id} $${r.costUsd.toFixed(5)} ${r.steps} steps ${r.seconds.toFixed(1)}s${r.why ? ` (${r.why})` : ""}`,
         );
@@ -265,7 +275,7 @@ const table = [
 const failures = results.filter((r) => !r.passed);
 const doc = `# Bake-off
 
-${key ? `Real models, ${repeat} run(s) per scenario.` : "**Mock mode**: this run checks the bake-off harness and the scripted demo, not any model. Costs are illustrative. Run it with `OPSDECK_LLM_API_KEY` set to measure real models."}
+${key ? `Real models, ${repeat} run(s) per scenario. Total spent: $${spent.toFixed(4)}${capped ? ` (stopped at the $${cap} cap, so some runs are missing)` : ""}.` : "**Mock mode**: this run checks the bake-off harness and the scripted demo, not any model. Costs are illustrative. Run it with `OPSDECK_LLM_API_KEY` set to measure real models."}
 Generated ${new Date().toISOString().slice(0, 10)} by \`bun bakeoff/run.ts\` in \`apps/api\`.
 
 Scenarios: ${SCENARIOS.filter((x) => !only || only.includes(x.id))
