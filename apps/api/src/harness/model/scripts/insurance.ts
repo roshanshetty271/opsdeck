@@ -599,11 +599,23 @@ const phone: MockScript = (req) => {
   if (/The call dropped|The caller hung up/.test(brief)) {
     if (up) {
       const claim = claimNo(up);
-      const stopped = /^T-\d+ \(\w+\) (failed|cancelled)/m.test(up);
+      const stopped = [...up.matchAll(/^T-\d+ \((\w+)\) (?:failed|cancelled): (.*)$/gm)].map(
+        ([, agent, why]) =>
+          `${agent === "comms" ? "the text to the customer" : `${agent}'s step`} didn't happen (${clip(
+            why!
+              .split(" {")[0]!
+              .replace(/^.*?\): /, "")
+              .replace(/^Blocked by policy: /, "")
+              .replace(/\. Don't retry.*$/, ""),
+            110,
+          )})`,
+      );
+      if (stopped.length)
+        return {
+          text: `Follow-up from the call didn't all go through: ${claim ? `claim ${claim} is filed, but ` : ""}${stopped.join("; ")}. A person needs to finish it.`,
+        };
       return {
-        text: stopped
-          ? `Follow-up from ${who?.name ?? "the call"} didn't all go through; see the tasks above. The case stays open.`
-          : `Follow-up from the call is done${claim ? `: claim ${claim} is filed and ${first} has the number by text` : ""}.`,
+        text: `Follow-up from the call is done${claim ? `: claim ${claim} is filed and ${first} has the number by text` : ""}.`,
       };
     }
     return {

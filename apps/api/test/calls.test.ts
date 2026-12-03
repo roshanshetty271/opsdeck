@@ -138,6 +138,32 @@ describe("calls", () => {
     await runner.drain();
   }, 90_000);
 
+  it("never says the customer was texted when quiet hours blocked the text", async () => {
+    const { core, runner, stores } = sys;
+    const lee = insurance.crm.customers.find((c) => c.name === "Sam Lee")!;
+    t.clock.advance(14 * 60 * 60 * 1000); // 04:00 UTC: 10 PM in Chicago, inside quiet hours
+    const start = await post("/demo/customer/call", { from: lee.phone });
+    const { callId, caseId, taskId } = start.body as Record<string, string>;
+    await runner.drain();
+    await post(`/calls/${callId}/say`, { text: "Someone hit my car outside the library this evening." });
+    await runner.drain();
+    await post(`/calls/${callId}/hangup`, {});
+    await runner.drain();
+    const kids = await t.db.select().from(tasks).where(eq(tasks.parentId, taskId!));
+    const sent = stores.sms.conversation(lee.phone).length;
+    await approve(kids.find((k) => k.agentId === "portal")!.id);
+    await runner.drain();
+
+    const comms = await core.scheduler.get(kids.find((k) => k.agentId === "comms")!.id);
+    expect(comms?.state).toBe("failed");
+    expect(comms?.outcome).toMatch(/quiet hours/);
+    expect(stores.sms.conversation(lee.phone)).toHaveLength(sent);
+    const phone = await core.scheduler.get(taskId!);
+    expect(phone?.outcome).toMatch(/didn't all go through/);
+    expect(phone?.outcome).not.toMatch(/has the number/);
+    expect((await core.cases.get(caseId!))?.status).toBe("open");
+  }, 90_000);
+
   it("rejects words on a call that has ended", async () => {
     const lee = insurance.crm.customers.find((c) => c.name === "Sam Lee")!;
     const start = await post("/demo/customer/call", { from: lee.phone });

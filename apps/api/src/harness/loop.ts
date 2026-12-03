@@ -1,7 +1,8 @@
 import type { MessagePart, Task, ToolCall, ToolResult } from "@opsdeck/shared";
+import { isWriteRisk, type RiskClass } from "@opsdeck/shared";
 import { and, eq, inArray } from "drizzle-orm";
 import type { Core } from "../core";
-import { agents, approvals, runs, tasks, toolExecutions } from "../db/schema";
+import { agents, approvals, runs, tasks, toolExecutions, toolPolicies } from "../db/schema";
 import type { CallCtx } from "../gateway/gateway";
 import { iso } from "../lib/clock";
 import { type AgentRow, systemPrompt, taskMessages, toolSchemas } from "./context";
@@ -374,11 +375,35 @@ export class AgentLoop {
       await this.core.scheduler.fail(task.id, text.slice(0, 500) || `${last.summary}: ${last.status}`);
       return;
     }
+    // It tried to change something outside (send, submit, write) and none of it went through:
+    // say so, rather than letting its own words ("Not sent") read as done. A task that got one
+    // write through (say, an email after a blocked text) did its job another way and finishes.
+    const missed = await this.writesThatDidntHappen(task);
+    if (missed) {
+      await this.core.scheduler.fail(task.id, missed);
+      return;
+    }
     const result = await this.verifiedResult(task);
     await this.core.scheduler.finish(task.id, {
       outcome: text.slice(0, 500) || "Done",
       result: Object.keys(result).length ? result : undefined,
     });
+  }
+
+  /** Why the task's writes all failed, or null when one succeeded or it attempted none. */
+  private async writesThatDidntHappen(task: Task): Promise<string | null> {
+    const results = (await this.core.chats.taskHistory(task.id))
+      .flatMap((h) => h.message.parts)
+      .filter((p): p is Extract<MessagePart, { type: "tool_result" }> => p.type === "tool_result")
+      .map((p) => p.result);
+    if (!results.length) return null;
+    const risks = new Map(
+      (await this.core.db.select().from(toolPolicies)).map((p) => [p.tool, p.risk as RiskClass]),
+    );
+    const writes = results.filter((r) => isWriteRisk(risks.get(r.tool) ?? "read"));
+    if (!writes.length || writes.some((r) => r.status === "success")) return null;
+    const last = writes.at(-1)!;
+    return `${last.tool} didn't go through (${last.status}): ${last.content}`.slice(0, 500);
   }
 
   async failTask(task: Task, reason: string) {

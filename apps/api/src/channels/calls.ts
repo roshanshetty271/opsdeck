@@ -81,7 +81,7 @@ export class Calls implements CallHooks {
         from,
         to: null,
         subject: null,
-        body: "Incoming call",
+        body: "Phone call",
         inReplyTo: null,
         references: [],
         receivedAt: iso(core.clock.now()),
@@ -197,10 +197,6 @@ export class Calls implements CallHooks {
       parts: [{ type: "text", text: `Call ended after ${Math.floor(secs / 60)}m ${secs % 60}s.` }],
     });
     await this.deliverIfListening(call);
-    // The line is free now; refresh Phone's status even if its task is still wrapping up.
-    await this.core.bus.publish([
-      { type: "screen.updated", agentId: call.agentId, taskId: call.taskId, screen: { kind: "idle" } },
-    ]);
     return { ok: true as const };
   }
 
