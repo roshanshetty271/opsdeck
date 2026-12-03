@@ -13,7 +13,6 @@ import {
   ShieldAlert,
   ShieldCheck,
   ShieldX,
-  Wrench,
   X,
 } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
@@ -93,7 +92,7 @@ function Modal({
 }
 
 /** A panel that slides in from the right, for lists you work through. */
-function Sheet({
+export function Sheet({
   title,
   icon,
   subtitle,
@@ -583,7 +582,7 @@ interface AuditEntry {
   hash: string;
 }
 
-function PageHeader({
+export function PageHeader({
   icon,
   title,
   subtitle,
@@ -716,125 +715,6 @@ export function AuditView() {
             ))}
           </tbody>
         </table>
-      </div>
-    </div>
-  );
-}
-
-interface ToolRow {
-  name: string;
-  server: string;
-  description: string;
-  declared?: { readOnlyHint?: boolean; destructiveHint?: boolean };
-  policy: {
-    mode: string;
-    risk: string;
-    reviewStatus: string;
-    minApproverRole: string;
-    protection: string | null;
-    conditions: unknown[];
-  } | null;
-}
-
-const SERVER_NAMES: Record<string, string> = { crm: "CRM", sms: "SMS", mcp: "MCP" };
-
-const MODE_STYLE: Record<string, { cls: string; label: string }> = {
-  auto: { cls: "bg-emerald-50 text-emerald-800 ring-emerald-200/70", label: "Runs on its own" },
-  approve: { cls: "bg-amber-50 text-amber-800 ring-amber-200/70", label: "Asks first" },
-  block: { cls: "bg-red-50 text-red-700 ring-red-200/70", label: "Blocked" },
-};
-
-export function ToolsView() {
-  const [tools, setTools] = useState<ToolRow[] | null>(null);
-  useEffect(() => {
-    void api<ToolRow[]>("/tools").then(setTools);
-  }, []);
-  const list = tools ?? [];
-  const servers = [...new Set(list.map((t) => t.server))];
-  const count = (m: string) => list.filter((t) => (t.policy?.mode ?? "approve") === m).length;
-  return (
-    <div className="flex h-full min-w-0 flex-1 flex-col overflow-hidden rounded-2xl bg-panel shadow-panel">
-      <PageHeader
-        icon={<Wrench size={17} />}
-        title="Connected tools"
-        subtitle="Every tool runs through the gateway. Tools from servers added by URL ask first until an admin reviews them."
-        right={
-          tools && (
-            <div className="flex shrink-0 gap-1.5 text-[11.5px]">
-              {(["auto", "approve", "block"] as const).map((m) => (
-                <span
-                  key={m}
-                  className={cx(
-                    "tnum rounded-md px-2 py-1 font-medium ring-1 ring-inset",
-                    MODE_STYLE[m]!.cls,
-                  )}
-                >
-                  {count(m)} {MODE_STYLE[m]!.label.toLowerCase()}
-                </span>
-              ))}
-            </div>
-          )
-        }
-      />
-      <div className="flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-[960px] space-y-6 px-6 py-6">
-          {!tools &&
-            [0, 1].map((i) => (
-              <div key={i} className="space-y-2">
-                <div className="shimmer h-4 w-24 rounded" />
-                <div className="shimmer h-28 rounded-xl" />
-              </div>
-            ))}
-          {servers.map((s) => {
-            const rows = list.filter((t) => t.server === s);
-            return (
-              <section key={s}>
-                <div className="mb-2 flex items-baseline gap-2 px-1">
-                  <h2 className="font-semibold text-[13.5px]">
-                    {SERVER_NAMES[s] ?? s.charAt(0).toUpperCase() + s.slice(1)}
-                  </h2>
-                  <span className="tnum text-[12px] text-faint">
-                    {rows.length} tool{rows.length > 1 ? "s" : ""}
-                  </span>
-                </div>
-                <div className="divide-y divide-line overflow-hidden rounded-xl bg-white shadow-card ring-1 ring-line">
-                  {rows.map((t) => {
-                    const mode = MODE_STYLE[t.policy?.mode ?? "approve"] ?? MODE_STYLE.approve!;
-                    return (
-                      <div key={t.name} className="flex items-center gap-3 px-4 py-2.5 hover:bg-sunken/60">
-                        <div className="min-w-0 flex-1">
-                          <div className="font-medium font-mono text-[12.5px]">{t.name}</div>
-                          <div className="truncate text-[12px] text-muted">{t.description}</div>
-                        </div>
-                        {t.policy?.conditions.length ? (
-                          <span className="tnum shrink-0 text-[11px] text-muted">
-                            {t.policy.conditions.length} condition{t.policy.conditions.length > 1 ? "s" : ""}
-                          </span>
-                        ) : null}
-                        {t.policy?.protection && (
-                          <span className="shrink-0 rounded-md bg-sunken px-1.5 py-0.5 text-[11px] text-ink-soft ring-1 ring-line ring-inset">
-                            {t.policy.protection}
-                          </span>
-                        )}
-                        <span className="w-20 shrink-0 text-right text-[11.5px] text-muted capitalize">
-                          {t.policy?.risk ?? "unreviewed"}
-                        </span>
-                        <span
-                          className={cx(
-                            "w-[120px] shrink-0 rounded-md px-2 py-0.5 text-center font-medium text-[11px] ring-1 ring-inset",
-                            mode.cls,
-                          )}
-                        >
-                          {mode.label}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </section>
-            );
-          })}
-        </div>
       </div>
     </div>
   );

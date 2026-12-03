@@ -27,6 +27,7 @@ import type { ModelAdapter } from "./harness/model/types";
 import { Runner } from "./harness/runner";
 import type { Clock } from "./lib/clock";
 import { serveApp } from "./lib/serve";
+import { Integrations } from "./tools/integrations";
 
 export interface SystemOptions {
   db: Db;
@@ -45,6 +46,7 @@ export interface SystemOptions {
   smtp?: { host: string; port: number; mailpitApi?: string };
   portalPort?: number;
   runner?: { heartbeatMs?: number; pollMs?: number };
+  integrations?: { timeoutMs?: number };
 }
 
 export type System = Awaited<ReturnType<typeof createSystem>>;
@@ -75,7 +77,13 @@ export async function createSystem(o: SystemOptions) {
     messaging: messagingServer(sms, smsTransport),
     portal: portalServer(portalDriver, portalTheme(o.vertical)),
   };
-  for (const [id, def] of Object.entries(servers)) await core.tools.addMcp(id, await connectInProcess(def));
+  const counts: Record<string, number> = {};
+  for (const [id, def] of Object.entries(servers))
+    counts[id] = (await core.tools.addMcp(id, await connectInProcess(def))).length;
+  // Servers an admin added by URL reconnect with their reviewed policies; one that's down stays listed.
+  const integrations = new Integrations(core, o.integrations);
+  await integrations.recordBuiltins(counts);
+  await integrations.restore();
 
   const llm = o.llm ?? {};
   const model =
@@ -109,11 +117,13 @@ export async function createSystem(o: SystemOptions) {
     runner,
     model,
     modelName,
+    integrations,
     stores: { crm, docs, mail, mailTransport, sms, portal: portalStore },
     portal: { url: portalSite.url, driver: portalDriver },
     screensDir: o.screensDir,
     async close() {
       await runner.stop();
+      await integrations.close();
       await portalDriver.close();
       await portalSite.close();
       await core.bus.flush();

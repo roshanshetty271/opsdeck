@@ -131,21 +131,52 @@ export function StatusPill({ id }: { id: string }) {
   );
 }
 
-/** The OpsDeck mark: a deck of cards, the top one dealt. */
-export function BrandMark({ size = 28 }: { size?: number }) {
+/**
+ * The brand mark: the deployment's logo (an emoji or a few letters) on its color, or by default
+ * the OpsDeck deck of cards, the top one dealt, tinted with the brand color.
+ */
+export function BrandMark({
+  size = 28,
+  color,
+  logo,
+}: {
+  size?: number;
+  color?: string;
+  logo?: string | null;
+}) {
+  const brand = useStore((s) => s.branding);
+  const fill = color ?? brand.color;
+  const mark = logo === undefined ? brand.logo : logo;
+  if (mark)
+    return (
+      <span
+        aria-hidden
+        className="grid shrink-0 place-items-center font-semibold text-white"
+        style={{
+          width: size,
+          height: size,
+          borderRadius: Math.round(size * 0.3),
+          background: `linear-gradient(135deg, color-mix(in oklab, ${fill} 82%, white), ${fill})`,
+          fontSize: Math.round(size * (/\p{Extended_Pictographic}/u.test(mark) ? 0.56 : 0.4)),
+        }}
+      >
+        {mark}
+      </span>
+    );
+  const id = `bm-${fill.replace("#", "")}`;
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden className="shrink-0">
       <defs>
-        <linearGradient id="bm" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#34322e" />
-          <stop offset="1" stopColor="#121110" />
+        <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor={`color-mix(in oklab, ${fill} 80%, white)`} />
+          <stop offset="1" stopColor={fill} />
         </linearGradient>
       </defs>
-      <rect width="32" height="32" rx="9" fill="url(#bm)" />
+      <rect width="32" height="32" rx="9" fill={`url(#${id})`} />
       <rect x="10" y="8.5" width="12" height="3" rx="1.5" fill="#fff" opacity=".45" />
       <rect x="8" y="13" width="16" height="11" rx="3" fill="#fff" />
-      <rect x="11" y="16.5" width="7" height="1.6" rx=".8" fill="#1a1917" opacity=".35" />
-      <rect x="11" y="19.4" width="4.5" height="1.6" rx=".8" fill="#1a1917" opacity=".2" />
+      <rect x="11" y="16.5" width="7" height="1.6" rx=".8" fill={fill} opacity=".35" />
+      <rect x="11" y="19.4" width="4.5" height="1.6" rx=".8" fill={fill} opacity=".2" />
     </svg>
   );
 }

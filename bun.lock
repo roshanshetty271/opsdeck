@@ -35,6 +35,7 @@
       },
       "devDependencies": {
         "@opsdeck/example-outside-agent": "workspace:*",
+        "@opsdeck/example-weather-mcp": "workspace:*",
         "@types/pg": "8.23.1",
         "drizzle-kit": "0.31.11",
         "vitest": "5.1.2",
@@ -84,6 +85,17 @@
         "@ag-ui/core": "1.0.4",
         "@ag-ui/encoder": "1.0.4",
         "hono": "4.13.23",
+        "zod": "4.6.7",
+      },
+      "devDependencies": {
+        "vitest": "5.1.2",
+      },
+    },
+    "examples/weather-mcp": {
+      "name": "@opsdeck/example-weather-mcp",
+      "version": "0.1.0",
+      "dependencies": {
+        "@opsdeck/mcp-kit": "workspace:*",
         "zod": "4.6.7",
       },
       "devDependencies": {
@@ -303,6 +315,8 @@
     "@opsdeck/e2e": ["@opsdeck/e2e@workspace:apps/e2e"],
 
     "@opsdeck/example-outside-agent": ["@opsdeck/example-outside-agent@workspace:examples/outside-agent"],
+
+    "@opsdeck/example-weather-mcp": ["@opsdeck/example-weather-mcp@workspace:examples/weather-mcp"],
 
     "@opsdeck/mcp-crm": ["@opsdeck/mcp-crm@workspace:packages/mcp-servers/crm"],
 

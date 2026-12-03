@@ -20,7 +20,7 @@ export async function seed(db: Db, v: Vertical) {
       .onConflictDoUpdate({ target: settings.key, set: { value: v.id } });
     await tx
       .insert(settings)
-      .values({ key: "branding", value: { product: v.labels.product, color: "#4f46e5", logo: null } })
+      .values({ key: "branding", value: { product: v.labels.product, color: "#1a1917", logo: null } })
       .onConflictDoNothing();
 
     for (const u of v.users) {
@@ -33,7 +33,14 @@ export async function seed(db: Db, v: Vertical) {
     // Agents an admin has edited keep their profile; the rest follow the vertical's definition.
     const [cust] = await tx.select().from(settings).where(eq(settings.key, CUSTOMIZED_KEY));
     const customized = new Set((cust?.value as string[] | undefined) ?? []);
+    // Tools an admin gave agents from servers added by URL survive a restart; everything else
+    // comes from the vertical template.
+    const added = new Set(
+      (await tx.select().from(toolPolicies)).filter((p) => p.server !== "builtin").map((p) => p.tool),
+    );
+    const current = new Map((await tx.select().from(agents)).map((a) => [a.id, a.tools]));
     for (const a of v.agents) {
+      const extra = (current.get(a.id) ?? []).filter((t) => added.has(t) && !a.tools.includes(t));
       const row = {
         id: a.id,
         role: a.role,
@@ -42,7 +49,7 @@ export async function seed(db: Db, v: Vertical) {
         avatar: a.avatar,
         color: a.color,
         instructions: a.instructions,
-        tools: a.tools,
+        tools: [...a.tools, ...extra],
         handoffTargets: a.handoffTargets,
         capacity: a.capacity,
         model: a.model,

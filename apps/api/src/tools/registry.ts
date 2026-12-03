@@ -36,10 +36,22 @@ export class ToolRegistry {
     return [...this.tools.values()];
   }
 
-  /** Connects an MCP server's tools. Schemas come from the server; trust comes from our policies. */
-  async addMcp(serverId: string, client: Client) {
+  /** Remove every tool a server provided (used when an admin removes an added server). */
+  removeServer(serverId: string) {
+    for (const [name, t] of this.tools) if (t.def.server === serverId) this.tools.delete(name);
+  }
+
+  /**
+   * Connects an MCP server's tools. Schemas come from the server; trust comes from our policies.
+   * `rename` maps a server's tool name to the name agents see (to avoid clashing with another
+   * server's tool); calls still go out under the server's own name. Returns the names registered.
+   */
+  async addMcp(serverId: string, client: Client, opts: { rename?: (name: string) => string } = {}) {
     const { tools } = await client.listTools();
+    const names: string[] = [];
     for (const t of tools) {
+      const name = opts.rename?.(t.name) ?? t.name;
+      names.push(name);
       const inputSchema = t.inputSchema as Record<string, unknown>;
       let schema: z.ZodType;
       try {
@@ -49,7 +61,7 @@ export class ToolRegistry {
       }
       this.register({
         def: {
-          name: t.name,
+          name,
           server: serverId,
           description: t.description ?? "",
           inputSchema,
@@ -78,6 +90,6 @@ export class ToolRegistry {
         },
       });
     }
-    return tools.length;
+    return names;
   }
 }
