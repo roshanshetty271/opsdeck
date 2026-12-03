@@ -3,9 +3,11 @@ services:
     image: pgvector/pgvector:pg16
     environment:
       POSTGRES_USER: opsdeck
-      POSTGRES_PASSWORD: opsdeck
+      # Set POSTGRES_PASSWORD in .env (git-ignored). The fallback is for a throwaway local database
+      # only; the ports below are bound to this machine, so nothing else on the network can reach it.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me-local-only}
       POSTGRES_DB: opsdeck
-    ports: ["5432:5432"]
+    ports: ["127.0.0.1:5432:5432"]
     volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U opsdeck"]
@@ -15,7 +17,7 @@ services:
 
   mailpit:
     image: axllent/mailpit:v1.34.1
-    ports: ["1025:1025", "8025:8025"]
+    ports: ["127.0.0.1:1025:1025", "127.0.0.1:8025:8025"]
 
 volumes:
   pgdata:
