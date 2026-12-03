@@ -7,7 +7,8 @@
     "dev": "bun --watch src/index.ts",
     "start": "bun src/index.ts",
     "typecheck": "tsc -p .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "bakeoff": "bun bakeoff/run.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "0.6.1",

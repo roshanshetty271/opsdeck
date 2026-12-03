@@ -1,5 +1,5 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": { "types": ["bun"] },
-  "include": ["src", "test", "evals"]
+  "include": ["src", "test", "evals", "bakeoff"]
 }
