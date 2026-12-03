@@ -24,7 +24,7 @@ import { toApproval, toRevision } from "../lib/mappers";
 import type { TxCtx, TxRunner } from "../lib/tx";
 import type { ToolRegistry } from "../tools/registry";
 import { evaluatePolicy, loadPolicy, type PolicyLookups } from "./policy";
-import { summarize, verifyFacts } from "./summaries";
+import { type FilingWords, summarize, verifyFacts } from "./summaries";
 
 export type DecideResult =
   | { ok: true; approval: Approval }
@@ -44,6 +44,8 @@ export interface ApprovalDeps {
   scheduler: Scheduler;
   tools: ToolRegistry;
   lookups: PolicyLookups;
+  /** How the portal names a filing, for approval summaries. */
+  filing?: FilingWords;
 }
 
 /**
@@ -101,7 +103,7 @@ export class Approvals {
     const { id } = await nextId(c.tx, "A");
     const now = this.d.clock.now();
     const hash = await payloadHash(r.payload);
-    const summary = summarize(r.tool, r.payload);
+    const summary = summarize(r.tool, r.payload, this.d.filing);
     await c.tx.insert(approvals).values({
       id,
       taskId: r.task.id,
@@ -217,7 +219,7 @@ export class Approvals {
           .set({
             latestRevision: revision,
             minApproverRole: verdict.minApproverRole,
-            summary: summarize(a.tool, payload),
+            summary: summarize(a.tool, payload, this.d.filing),
             verify: verifyFacts(a.tool, payload),
           })
           .where(eq(approvals.id, approvalId));

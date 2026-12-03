@@ -1,7 +1,17 @@
 import { clip } from "../lib/text";
 
+/** How this vertical's portal names a filing: a claim, a prior authorization, a court filing. */
+export interface FilingWords {
+  type: string; // "Claim"
+  amount: string; // "Estimated amount ($)"
+}
+
 /** One line for an approval card, so the approver sees what will happen in plain words. */
-export function summarize(tool: string, p: Record<string, unknown>): string {
+export function summarize(
+  tool: string,
+  p: Record<string, unknown>,
+  filing: FilingWords = { type: "Claim", amount: "Estimated amount ($)" },
+): string {
   const s = (v: unknown) => String(v ?? "");
   switch (tool) {
     case "portal_submit": {
@@ -9,8 +19,11 @@ export function summarize(tool: string, p: Record<string, unknown>): string {
       const change = Number(p.expected_premium_change);
       return `Submit endorsement on ${s(p.policy_id)}: add ${s(v.year)} ${s(v.make)} ${s(v.model)}, ${change >= 0 ? "+" : ""}$${change}/yr`;
     }
-    case "portal_file_claim":
-      return `File claim on ${s(p.policy_id)}: ${clip(s(p.description), 80)}${p.estimated_amount ? ` ($${s(p.estimated_amount)} estimate)` : ""}`;
+    case "portal_file_claim": {
+      const amount =
+        filing.type === "Claim" ? "estimate" : filing.amount.replace(/\s*\(\$\)$/, "").toLowerCase();
+      return `File ${filing.type.toLowerCase()} on ${s(p.policy_id)}: ${clip(s(p.description), 80)}${p.estimated_amount ? ` ($${s(p.estimated_amount)} ${amount})` : ""}`;
+    }
     case "send_email":
       return `Email ${s(p.to)}: "${s(p.subject)}"`;
     case "send_sms":
