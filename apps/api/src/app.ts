@@ -11,6 +11,7 @@ import { and, desc, eq, inArray, max, ne } from "drizzle-orm";
 import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import { z } from "zod";
+import { registerAgentAdmin } from "./agents-admin";
 import { Ingest } from "./channels/ingest";
 import {
   agents,
@@ -180,6 +181,8 @@ export function createApp(sys?: System, opts: { webDist?: string } = {}) {
       off();
     }),
   );
+
+  registerAgentAdmin(api, core);
 
   api.get("/chats/:id/messages", async (c) => c.json(await core.chats.messages(c.req.param("id"))));
 
