@@ -364,3 +364,19 @@ One coding agent, Claude Code, builds it contracts first: shared schemas change 
 ### 45. A task whose outside writes all failed ends failed
 **Decision:** when a task tried to change something outside OpsDeck (a send, a submit, a write) and none of those calls went through (blocked by policy, failed, timed out), the task ends `failed` with the reason, whatever its last words were. A task that got at least one write through, say an email after a blocked text, did its job another way and finishes normally.
 **Why:** a text blocked by quiet hours left Comms `done` with the words "Not sent", so the agent that handed it the work told the team the customer had the claim number and Lead closed the case. Whether work happened is a fact in the tool results; it shouldn't depend on a cheap model reading its teammate's prose correctly (PLAN section 4: safety lives in the harness, not the model).
+
+### 46. One database per vertical; switching restarts the system in process
+**Decision:** each vertical keeps its own data: PGlite in `data/pglite` for insurance and `data/pglite-<id>` for the others, or with `DATABASE_URL`, the given database for insurance and a `<db>_<id>` database (created on first use) for the others. An admin switches from the dropdown under the product name; the server closes the running system (runner, portal site, browser, database) and starts the chosen vertical in the same process, holding new requests until it's up, then the page reloads. `OPSDECK_VERTICAL` picks the vertical at startup, and a switch lasts until the next restart.
+**Why:** "the dropdown swaps everything" has to mean the team, customers, portal, documents and every case, approval and audit entry, without a clinic's patients turning up in an agency's sidebar. Separate databases make that true by construction, keep the schema free of a vertical column on every table, and keep each vertical's audit chain whole. Restarting in process reuses the normal boot path (seed, recovery, runner), so there's no second code path to keep correct.
+**Alternatives considered:**
+- *A `vertical` column on every table.* Every query would need the filter, and one missed filter leaks data between verticals.
+- *One Postgres schema per vertical.* Same isolation, but Drizzle's migrations and our raw sequence calls assume the default schema.
+- *A process per vertical behind a proxy.* More moving parts for a demo control.
+
+**Would change if:** a real deployment served several businesses at once. Then it's tenancy: one deployment or database per customer, chosen at sign-in, not a dropdown.
+
+### 47. One portal, themed per vertical
+**Decision:** the fake portal keeps one set of pages and element IDs, and each vertical supplies a theme for its words: a carrier's first notice of loss, a health plan's prior authorization, a court's e-filing form, a state tax agency's penalty relief form. The portal tools keep their names (`portal_file_claim` files whichever form the vertical has), with descriptions and argument hints from the theme. The add-a-vehicle endorsement form exists only in insurance.
+**Why:** one set of Playwright scripts, reconcile checks and tests covers every vertical, and the model still reads tool descriptions in its vertical's terms. Approval cards use the theme's words ("File prior authorization on MBR-2001").
+**Alternatives considered:** *a separate portal app and MCP server per vertical.* Four times the browser scripts to keep deterministic, for the same demo moment.
+**Would change if:** a vertical needed a form with a different shape. Then that vertical gets its own form and tool, behind the same gateway rules.

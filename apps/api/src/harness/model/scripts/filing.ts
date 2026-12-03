@@ -1,3 +1,4 @@
+import { clip } from "../../../lib/text";
 import { called, lastResult, type MockScript, userText } from "../mock";
 import type { ChatMsg } from "../types";
 
@@ -37,6 +38,13 @@ const updates = (m: ChatMsg[]) => userText(m).split("Updates from your teammates
 const firstLine = (s: string) => s.split("\n")[0]!.replace(/^Task T-\d+: /, "");
 const said = (s: string) => s.match(/New (?:email|text|sms|call) from [^"\n]*?: "([\s\S]*?)"(?=\n|$)/)?.[1];
 const oneLine = (s: string) => s.replace(/\s+/g, " ").trim();
+/** What the caller has said so far, oldest first (the call channel prefixes it "Caller:"). */
+const callerLines = (m: ChatMsg[]) =>
+  m
+    .filter((x): x is Extract<ChatMsg, { role: "user" }> => x.role === "user")
+    .flatMap((x) => x.content.split("\n"))
+    .filter((l) => l.startsWith("Caller: "))
+    .map((l) => l.slice(8).trim());
 const quoted = (s: string, label: string) => s.match(new RegExp(`${label}: "([\\s\\S]*?)"`))?.[1];
 
 interface Contact {
@@ -130,6 +138,24 @@ export function filingScripts(spec: FilingSpec): Record<string, MockScript> {
           ? `${mate(agent!)}'s step was rejected ("${rejected}"), so I stopped the plan. Nothing went out to ${first}, and the case stays open for a person.`
           : `${mate(agent!)}'s task ${state} (${reason}), so I stopped the plan. Nothing else went out to ${first}, and the case stays open for a person.`,
       };
+    }
+
+    // A call came in and Phone took it. Once Phone (and whatever it handed off) is done, note the
+    // call on the customer's record and close the case, unless part of the follow-up didn't happen.
+    if (/^Incoming call from/.test(firstLine(brief))) {
+      const phoneDone = up.match(/^T-\d+ \(phone\) done: (.*)$/m)?.[1]?.split(" {")[0];
+      if (!phoneDone) return { text: `${mate("phone")} is on the call. I'll wrap up when it's done.` };
+      if (/didn't all go through/.test(phoneDone))
+        return {
+          text: `Part of the follow-up from ${who ? `${who.first}'s` : "the"} call didn't happen, so the case stays open for a person.`,
+        };
+      if (!called(m, "add_note") && who?.id)
+        return {
+          toolCalls: [{ name: "add_note", args: { customer_id: who.id, text: `Phone call. ${phoneDone}` } }],
+        };
+      if (!called(m, "update_case"))
+        return { toolCalls: [{ name: "update_case", args: { status: "closed" } }] };
+      return { text: `Wrapped up the call with ${who?.first ?? "the caller"}: ${phoneDone}` };
     }
 
     if (who && spec.isRequest.test(ask)) {
@@ -339,7 +365,122 @@ export function filingScripts(spec: FilingSpec): Record<string, MockScript> {
     return { text: /^(rejected|error|denied)/.test(res) ? `Not sent: ${res}` : `Sent ${first} the email.` };
   };
 
-  const phone: MockScript = (req) => ({ text: `Noted: ${firstLine(userText(req.messages))}` });
+  /**
+   * Phone on a live call: look the caller up before using their name, answer every line at once,
+   * hand the filing and the text to teammates (the caller never waits on an approval), promise only
+   * a text, and after the hang-up report exactly what the teammates did and didn't do.
+   */
+  const phone: MockScript = (req) => {
+    const m = req.messages;
+    const brief = userText(m);
+    if (!/Live call from/.test(brief)) return { text: `Noted: ${firstLine(brief)}` };
+    const who = contact(brief);
+    const first = who?.first ?? "there";
+    const up = updates(m);
+    const heard = callerLines(m);
+    const last = heard.at(-1) ?? "";
+    const handed = m.some((x) => x.role === "assistant" && x.toolCalls?.some((c) => c.name === "handoff"));
+
+    if (/The call dropped|The caller hung up/.test(brief)) {
+      if (up) {
+        const number = ref(up);
+        const stopped = [...up.matchAll(/^T-\d+ \((\w+)\) (?:failed|cancelled): (.*)$/gm)].map(
+          ([, agent, why]) =>
+            `${agent === "comms" ? `the text to the ${spec.customerWord}` : `${agent}'s step`} didn't happen (${clip(
+              why!
+                .split(" {")[0]!
+                .replace(/^.*?\): /, "")
+                .replace(/^Blocked by policy: /, "")
+                .replace(/\. Don't retry.*$/, ""),
+              110,
+            )})`,
+        );
+        if (stopped.length)
+          return {
+            text: `Follow-up from the call didn't all go through: ${number ? `the ${spec.filingNoun} is filed (${number}), but ` : ""}${stopped.join("; ")}. A person needs to finish it.`,
+          };
+        return {
+          text: `Follow-up from the call is done${number ? `: the ${spec.filingNoun} is filed (${number}) and ${first} has the ${spec.refNoun} by text` : ""}.`,
+        };
+      }
+      return {
+        text: handed
+          ? `Call with ${who?.name ?? "the caller"} ended. ${heard.length ? `They said: "${clip(heard.join(" "), 160)}". ` : ""}The follow-up is with the team.`
+          : `Call with ${who?.name ?? "the caller"} ended${heard.length ? `. They said: "${clip(heard.join(" "), 160)}"` : " before they said anything"}. Nothing to follow up.`,
+      };
+    }
+
+    // A number alone isn't proof of who's calling: no match, no name, no record.
+    if (!who) {
+      if (!heard.length)
+        return { text: "Thanks for calling. I don't recognize this number. Who am I speaking with?" };
+      return {
+        text: `Thanks. I can't match you to our records on this line, so someone will call you back to verify. Is this the best number?`,
+      };
+    }
+    if (!called(m, "get_customer"))
+      return { toolCalls: [{ name: "get_customer", args: { customer_id: who.id } }] };
+    // Right after its own handoffs Phone has already said what happens next: wait for the caller.
+    const lastTurn = m.findLast((x) => x.role === "assistant");
+    if (
+      m.at(-1)?.role === "tool" &&
+      lastTurn?.role === "assistant" &&
+      lastTurn.toolCalls?.some((c) => c.name === "handoff")
+    )
+      return {};
+    const rec = record(lastResult(m, "get_customer") ?? "");
+    if (!heard.length)
+      return {
+        text: `Hi ${first}, thanks for calling. I can see your ${rec ? `${spec.recordNoun} ${rec}` : "file"}. How can I help today?`,
+      };
+
+    const asked = heard.filter((l) => spec.isRequest.test(l));
+    if (asked.length && !handed) {
+      if (!rec)
+        return {
+          text: `Thanks, ${first}. I can't find a ${spec.recordNoun} to file this on, so a teammate will call you back to sort it out.`,
+        };
+      const told = oneLine(heard.join(" ")).replace(/"/g, "'");
+      const tell = who.phone
+        ? `Text ${who.name} at ${who.phone} the ${spec.refNoun} from Portal's result.`
+        : null;
+      return {
+        text: `Thanks, ${first}. I've passed this to the team. A person checks it before it's filed, and ${tell ? `you'll get a text with the ${spec.refNoun}` : `we'll be in touch with the ${spec.refNoun}`} once it is. Is there anything else?`,
+        toolCalls: [
+          {
+            name: "handoff",
+            args: {
+              to: "portal",
+              title: `File ${who.last}'s ${spec.filingNoun}`,
+              brief: `File a ${spec.filingNoun} on ${rec} for ${who.name}, reported by phone. What they told us: "${told}"`,
+            },
+          },
+          ...(tell
+            ? [
+                {
+                  name: "handoff",
+                  args: {
+                    to: "comms",
+                    title: `Text ${who.last} the ${spec.refNoun}`,
+                    depends_on: ["portal"],
+                    brief: tell,
+                  },
+                },
+              ]
+            : []),
+        ],
+      };
+    }
+    if (/\b(no|nope|that'?s (it|all)|nothing else|thanks|thank you|bye|goodbye)\b/i.test(last))
+      return { text: `You're welcome, ${first}. Take care, and goodbye.` };
+    if (asked.length)
+      return {
+        text: "Thanks. If you think of anything else, reply to our text and the team will see it. Anything else for now?",
+      };
+    return {
+      text: `I can help with a ${spec.filingNoun} or questions about your ${spec.recordNoun}. What's going on?`,
+    };
+  };
 
   const v = spec.vertical;
   return {

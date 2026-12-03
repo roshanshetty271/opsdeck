@@ -13,7 +13,7 @@ const port = Number(env.PORT ?? 3000);
 /**
  * One running vertical: its own database (Postgres when DATABASE_URL is set, otherwise PGlite on
  * disk, so the app runs without Docker), outside systems, runner and routes. Switching vertical
- * closes this and starts another in the same process (decision 34).
+ * closes this and starts another in the same process (decision 46).
  */
 async function start(verticalId: string) {
   const vertical = getVertical(verticalId);
