@@ -257,7 +257,13 @@ export function portalServer(d: PortalDriver): ServerDef {
           policy_id: z.string(),
           loss_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
           description: z.string().min(5),
-          estimated_amount: z.number().positive(),
+          estimated_amount: z
+            .number()
+            .positive()
+            .optional()
+            .describe(
+              "Damage estimate in dollars, only if someone gave one. Leave it out rather than guess.",
+            ),
         },
         handler: ({ policy_id, loss_date, description, estimated_amount }, ctx) =>
           d.run(async (page) => {
@@ -272,7 +278,7 @@ export function portalServer(d: PortalDriver): ServerDef {
             await d.goto(page, `/policies/${encodeURIComponent(policy_id)}/claim`);
             await page.fill("#loss_date", loss_date);
             await page.fill("#loss_desc", description);
-            await page.fill("#est_amount", String(estimated_amount));
+            await page.fill("#est_amount", estimated_amount === undefined ? "" : String(estimated_amount));
             await page.fill("#notes", opsdeckRef(ctx.idempotencyKey));
             await page.click("#submit_btn");
             await page.waitForLoadState("domcontentloaded");

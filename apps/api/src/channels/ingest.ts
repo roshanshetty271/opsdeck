@@ -3,6 +3,7 @@ import { eq, inArray } from "drizzle-orm";
 import type { Core } from "../core";
 import { inboundMessages, messages } from "../db/schema";
 import type { Router } from "../harness/router";
+import { clip, topic } from "../lib/text";
 
 interface Customer {
   id: string;
@@ -90,7 +91,7 @@ export class Ingest {
       await core.needsYou.add("which_case", `ny-in-${row.id}`, {
         inboundId: row.id,
         from: `${cust.name} (${m.from})`,
-        preview: m.body.slice(0, 140),
+        preview: clip(m.body, 140),
         candidates: open.map((k) => ({ caseId: k.id, title: k.title })),
         suggested,
       });
@@ -171,7 +172,7 @@ export class Ingest {
   private async openCase(m: InboundMessage, cust: Customer, inboundId: number) {
     const { core } = this;
     const owner = m.channel === "call" ? "phone" : "lead";
-    const title = `${cust.name.split(" ").at(-1)}: ${(m.subject ?? m.body).replace(/\s+/g, " ").slice(0, 40)}`;
+    const title = `${cust.name.split(" ").at(-1)}: ${topic(m.subject || m.body)}`;
     const kase = await core.cases.open({
       title,
       contact: { customerId: cust.id, name: cust.name, email: cust.email, phone: cust.phone },
@@ -197,7 +198,7 @@ export class Ingest {
         parts: [
           {
             type: "text",
-            text: `New ${m.channel} from ${cust.name}: "${m.body.slice(0, 120)}". I opened ${kase.id} with a 4-hour deadline.`,
+            text: `New ${m.channel} from ${cust.name}: "${clip(m.body, 120)}". I opened ${kase.id} with a 4-hour deadline.`,
           },
         ],
       });

@@ -341,11 +341,13 @@ export function createPortalApp(store: PortalStore) {
     const p = store.get(c.req.param("id"));
     if (!p) return c.html(page("Not found", <p class="err">Policy not found.</p>), 404);
     const f = Object.fromEntries(Object.entries(await c.req.parseBody()).map(([k, v]) => [k, String(v)]));
-    const amount = Number(f.est_amount);
+    // Damage is often unknown at first notice of loss: a blank estimate is allowed, a bad one isn't.
+    const amount = f.est_amount?.trim() ? Number(f.est_amount) : null;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(f.loss_date ?? ""))
       return c.html(claimForm(p.id, f, "Date of loss must be YYYY-MM-DD."));
     if (!f.loss_desc?.trim()) return c.html(claimForm(p.id, f, "Description is required."));
-    if (!(amount > 0)) return c.html(claimForm(p.id, f, "Estimated amount is required."));
+    if (amount !== null && !(amount > 0))
+      return c.html(claimForm(p.id, f, "Estimated amount must be a positive number."));
     const s = store.fileClaim(p.id, f.loss_date!, f.loss_desc.trim(), amount, f.notes ?? "");
     return c.redirect(`/confirmations/${s.number}`);
   });
@@ -372,7 +374,7 @@ export function createPortalApp(store: PortalStore) {
             </tr>
             <tr>
               <td class="lbl">{s.type === "Claim" ? "Estimate" : "Premium change"}</td>
-              <td id="amount">{money(s.amount)}</td>
+              <td id="amount">{s.amount === null ? "Not estimated yet" : money(s.amount)}</td>
             </tr>
           </table>
           <p>

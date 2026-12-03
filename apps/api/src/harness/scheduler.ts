@@ -256,6 +256,9 @@ export class Scheduler {
   private async settleDependents(c: TxCtx, done: Task) {
     const waiting = await c.tx.select().from(tasks).where(eq(tasks.state, "waiting"));
     for (const w of waiting) {
+      // Settling one dependent can settle others (a failed dependency wakes its parent), so
+      // re-check: this list was read before any of that happened.
+      if ((await this.row(w.id, c))?.state !== "waiting") continue;
       const on = (w.waitingOn ?? "").split(",").filter(Boolean);
       if (w.waitReason === "dependency" && w.dependsOn.includes(done.id)) {
         if (done.state !== "done") {

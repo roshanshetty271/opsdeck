@@ -273,7 +273,10 @@ export class Approvals {
         return {
           ok: false,
           code: "stale_revision",
-          message: `You approved revision ${d.revision}, but revision ${latest.revision} is the latest`,
+          message:
+            d.revision !== latest.revision
+              ? `You approved revision ${d.revision}, but revision ${latest.revision} is the latest`
+              : `Revision ${latest.revision} doesn't match what you saw. Reload it and review again`,
           latestRevision: latest.revision,
         };
       if (Date.parse(a.expiresAt) <= now) {

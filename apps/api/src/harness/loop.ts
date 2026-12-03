@@ -1,7 +1,7 @@
 import type { MessagePart, Task, ToolCall, ToolResult } from "@opsdeck/shared";
 import { and, eq, inArray } from "drizzle-orm";
 import type { Core } from "../core";
-import { agents, runs, tasks, toolExecutions } from "../db/schema";
+import { agents, approvals, runs, tasks, toolExecutions } from "../db/schema";
 import type { CallCtx } from "../gateway/gateway";
 import { iso } from "../lib/clock";
 import { type AgentRow, systemPrompt, taskMessages, toolSchemas } from "./context";
@@ -348,6 +348,15 @@ export class AgentLoop {
   }
 
   private async finishTask(task: Task, text: string) {
+    // A person turned down this task's action (or the approval lapsed) and nothing later replaced
+    // it: the job wasn't done. The task fails, so work that depends on it stops instead of, say,
+    // emailing a customer a confirmation for a change that never happened.
+    const asked = await this.core.db.select().from(approvals).where(eq(approvals.taskId, task.id));
+    const last = asked.sort((a, b) => Number(a.id.slice(2)) - Number(b.id.slice(2))).at(-1);
+    if (last?.status === "rejected" || last?.status === "invalidated") {
+      await this.core.scheduler.fail(task.id, text.slice(0, 500) || `${last.summary}: ${last.status}`);
+      return;
+    }
     const result = await this.verifiedResult(task);
     await this.core.scheduler.finish(task.id, {
       outcome: text.slice(0, 500) || "Done",

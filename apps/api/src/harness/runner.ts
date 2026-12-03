@@ -31,6 +31,14 @@ export class Runner {
     private opts: { heartbeatMs?: number; pollMs?: number } = {},
   ) {
     core.txr.onWake = () => this.poke();
+    // A run publishes its agent's status when it ends. A waiting task can also end without a
+    // run (cancelled, or its dependency failed): refresh the status then too, or the agent
+    // would show "Waiting" until it next works.
+    core.bus.subscribe((e) => {
+      if (e.type !== "task.upserted" || this.active.has(e.task.id)) return;
+      if (["done", "failed", "cancelled"].includes(e.task.state))
+        void this.status(e.task.agentId).catch(() => undefined);
+    });
   }
 
   start() {

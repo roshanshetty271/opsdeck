@@ -53,6 +53,14 @@ function fileResponse(path: string): Response | null {
 
 export function createApp(sys?: System, opts: { webDist?: string } = {}) {
   const app = new Hono();
+  // A bad request is the caller's mistake (400), not a server failure (500).
+  app.onError((err, c) => {
+    if (err instanceof SyntaxError) return c.json({ error: "The request body isn't valid JSON" }, 400);
+    if (err instanceof z.ZodError)
+      return c.json({ error: err.issues[0]?.message ?? "Invalid request", issues: err.issues }, 400);
+    console.error(err);
+    return c.json({ error: "Internal error" }, 500);
+  });
   app.get("/health", (c) => c.json({ ok: true, contract: CONTRACT_VERSION }));
   if (!sys) return app;
 

@@ -21,6 +21,19 @@ import { cx, since, time } from "../lib/format";
 import { openChat, useStore } from "../lib/store";
 import { AgentAvatar, UserAvatar } from "./Avatar";
 
+/** Scroll the chat to an approval card and flash it, once the chat has rendered. */
+function revealApproval(approvalId: string, tries = 20) {
+  const el = document.getElementById(`approval-${approvalId}`);
+  if (!el) {
+    if (tries > 0) setTimeout(() => revealApproval(approvalId, tries - 1), 50);
+    return;
+  }
+  el.scrollIntoView({ behavior: "smooth", block: "center" });
+  el.classList.remove("flash");
+  void el.offsetWidth; // restart the animation if it is already flashing
+  el.classList.add("flash");
+}
+
 function useEscape(onClose: () => void) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -243,9 +256,10 @@ function NeedsItem({ item, onDone }: { item: NeedsYouItem; onDone: () => void })
     return (
       <button
         type="button"
-        onClick={() => {
-          void openChat(item.chatId);
+        onClick={async () => {
           onDone();
+          await openChat(item.chatId);
+          revealApproval(item.approvalId);
         }}
         className="group flex w-full gap-3 rounded-xl bg-white p-3 text-left shadow-card ring-1 ring-amber-300/60 hover:shadow-raised"
       >
@@ -709,6 +723,8 @@ interface ToolRow {
   } | null;
 }
 
+const SERVER_NAMES: Record<string, string> = { crm: "CRM", sms: "SMS", mcp: "MCP" };
+
 const MODE_STYLE: Record<string, { cls: string; label: string }> = {
   auto: { cls: "bg-emerald-50 text-emerald-800 ring-emerald-200/70", label: "Runs on its own" },
   approve: { cls: "bg-amber-50 text-amber-800 ring-amber-200/70", label: "Asks first" },
@@ -761,7 +777,9 @@ export function ToolsView() {
             return (
               <section key={s}>
                 <div className="mb-2 flex items-baseline gap-2 px-1">
-                  <h2 className="font-semibold text-[13.5px] capitalize">{s}</h2>
+                  <h2 className="font-semibold text-[13.5px]">
+                    {SERVER_NAMES[s] ?? s.charAt(0).toUpperCase() + s.slice(1)}
+                  </h2>
                   <span className="tnum text-[12px] text-faint">
                     {rows.length} tool{rows.length > 1 ? "s" : ""}
                   </span>

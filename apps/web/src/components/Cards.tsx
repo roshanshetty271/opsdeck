@@ -1,4 +1,4 @@
-import type { ApprovalRevision } from "@opsdeck/shared";
+import type { ApprovalRevision, Task } from "@opsdeck/shared";
 import {
   AppWindow,
   Check,
@@ -44,12 +44,8 @@ const STATE_LABEL: Record<string, string> = {
   cancelled: "Cancelled",
 };
 
-export function TaskCard({ taskId }: { taskId: string }) {
-  const t = useStore((s) => s.tasks[taskId]);
-  const agent = useStore((s) => (t ? s.agents[t.agentId] : undefined));
-  const [busy, setBusy] = useState(false);
-  if (!t) return <div className="font-mono text-[12px] text-faint">{taskId}</div>;
-  const active = t.state === "queued" || t.state === "running" || t.state === "waiting";
+/** A task's own state, as a chip: "Waiting for approval", "Done", "Stopping"... */
+export function TaskStateChip({ task: t }: { task: Task }) {
   const label =
     t.state === "waiting" && t.waitReason
       ? WAIT_LABEL[t.waitReason]
@@ -57,6 +53,25 @@ export function TaskCard({ taskId }: { taskId: string }) {
         ? "Stopping"
         : STATE_LABEL[t.state];
   const style = STATE_STYLE[t.state] ?? STATE_STYLE.queued!;
+  return (
+    <span
+      className={cx(
+        "inline-flex shrink-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 font-medium text-[11px] ring-1 ring-inset",
+        style.chip,
+      )}
+    >
+      <span className={cx("h-1.5 w-1.5 rounded-full", style.dot, t.state === "running" && "pulse-dot")} />
+      {label}
+    </span>
+  );
+}
+
+export function TaskCard({ taskId }: { taskId: string }) {
+  const t = useStore((s) => s.tasks[taskId]);
+  const agent = useStore((s) => (t ? s.agents[t.agentId] : undefined));
+  const [busy, setBusy] = useState(false);
+  if (!t) return <div className="font-mono text-[12px] text-faint">{taskId}</div>;
+  const active = t.state === "queued" || t.state === "running" || t.state === "waiting";
   return (
     <div className="relative mt-1 flex max-w-lg items-center gap-3 overflow-hidden rounded-xl bg-white py-2.5 pr-2 pl-3 shadow-card ring-1 ring-line">
       <AgentAvatar id={t.agentId} size={28} showStatus={false} />
@@ -69,15 +84,7 @@ export function TaskCard({ taskId }: { taskId: string }) {
           {t.outcome && !active ? t.outcome : `${agent?.name ?? t.agentId}`}
         </div>
       </div>
-      <span
-        className={cx(
-          "inline-flex shrink-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 font-medium text-[11px] ring-1 ring-inset",
-          style.chip,
-        )}
-      >
-        <span className={cx("h-1.5 w-1.5 rounded-full", style.dot, t.state === "running" && "pulse-dot")} />
-        {label}
-      </span>
+      <TaskStateChip task={t} />
       {active && (
         <button
           type="button"
@@ -291,8 +298,9 @@ export function ApprovalCard({ approvalId }: { approvalId: string }) {
 
   return (
     <div
+      id={`approval-${approvalId}`}
       className={cx(
-        "mt-1.5 max-w-xl overflow-hidden rounded-2xl bg-white",
+        "mt-1.5 max-w-xl scroll-mt-6 overflow-hidden rounded-2xl bg-white",
         pending
           ? "shadow-[0_0_0_1px_rgb(245_158_11/0.45),0_0_0_5px_rgb(251_191_36/0.12),0_10px_30px_-12px_rgb(120_80_10/0.25)]"
           : "shadow-card ring-1 ring-line",
@@ -424,7 +432,13 @@ export function ApprovalCard({ approvalId }: { approvalId: string }) {
                   placeholder="Reason for rejecting"
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && reason.trim() && !busy) decide({ action: "reject", reason });
+                    if (e.key === "Escape") setRejecting(false);
+                  }}
                   aria-label="Reason for rejecting"
+                  // biome-ignore lint/a11y/noAutofocus: the person just chose to reject; the reason is the next thing they type
+                  autoFocus
                 />
                 <button
                   type="button"

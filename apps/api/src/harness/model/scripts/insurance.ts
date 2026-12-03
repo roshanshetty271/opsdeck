@@ -4,6 +4,8 @@ import type { ChatMsg } from "../types";
 /**
  * Scripted agents for the insurance demo. Each script reads its brief and the results so far
  * and decides the next move, so the real gateway, approvals and journal are all exercised.
+ * Everything specific (who, which policy, what happened) comes from the brief or a tool result,
+ * never from a default: a script that can't find a fact says so instead of guessing.
  */
 const today = (m: ChatMsg[]) => userText(m).match(/Today is (\d{4}-\d{2}-\d{2})/)?.[1] ?? "2026-12-02";
 const vin = (s: string) => s.match(/\b[A-HJ-NPR-Z0-9]{17}\b/)?.[0];
@@ -13,16 +15,98 @@ const money = (s: string | undefined) => Number(s?.match(/\+?\$(\d+(?:\.\d+)?)/)
 const confirmation = (s: string) => s.match(/\bE-\d{4}\b/)?.[0];
 const claimNo = (s: string) => s.match(/\bCL-\d{5}\b/)?.[0];
 const updates = (m: ChatMsg[]) => userText(m).split("Updates from your teammates:").slice(1).join("\n");
+/** The task line itself, without the "Task T-12: " prefix. */
+const firstLine = (s: string) => s.split("\n")[0]!.replace(/^Task T-\d+: /, "");
 
 function vehicleFrom(s: string) {
   const m = s.match(/\b(20\d{2})\s+(Honda|Toyota|Ford|Subaru|Mazda|Hyundai|Kia|Nissan)\s+([A-Z][\w-]*)/i);
   return m ? { year: Number(m[1]), make: m[2]!, model: m[3]!, vin: vin(s) ?? "" } : null;
 }
 
+interface Contact {
+  name: string;
+  id: string | null;
+  email: string | null;
+  phone: string | null;
+  first: string;
+  last: string;
+}
+
+/** The case's contact, from the line the harness adds to each brief: `Policyholder: Sam Lee (CU-1002), email, phone.` */
+function contact(s: string): Contact | null {
+  const m = s.match(
+    /: ([A-Z][\w'-]*(?: [A-Z][\w'-]*)+) \((CU-\d{4})\)(?:, ([^\s,]+@[^\s,]+))?(?:, (\+\d{6,15}))?\./,
+  );
+  if (!m) return null;
+  const name = m[1]!;
+  return {
+    name,
+    id: m[2]!,
+    email: m[3] ?? null,
+    phone: m[4] ?? null,
+    first: name.split(" ")[0]!,
+    last: name.split(" ").at(-1)!,
+  };
+}
+
+/** A person named in free text ("Sam Lee's policy"), when there is no case contact. */
+function named(s: string): Contact | null {
+  const name =
+    s.match(/([A-Z][a-z]+ [A-Z][a-z]+)'s/)?.[1] ??
+    s.match(/(?:for|find|about|on)\s+([A-Z][a-z]+ [A-Z][a-z]+)/i)?.[1];
+  if (!name) return null;
+  return {
+    name,
+    id: customerId(s) ?? null,
+    email: null,
+    phone: null,
+    first: name.split(" ")[0]!,
+    last: name.split(" ").at(-1)!,
+  };
+}
+
+/** What the customer wrote, from `New text from Sam Lee (CU-1002): "..."`. */
+const said = (s: string) => s.match(/New (?:email|text|sms|call) from [^"\n]*?: "([\s\S]*?)"(?=\n|$)/)?.[1];
+
+const isClaim = (s: string) =>
+  /\bclaim\b|accident|collision|crash|rear-?ended|hit (me|my)|fender|totaled|vandali[sz]|stolen/i.test(s);
+
+/** A claim description in the customer's words, without the greeting and the sign-off. */
+function lossDescription(words: string) {
+  const sentences = words
+    .replace(/\s+/g, " ")
+    .trim()
+    .split(/(?<=[.!?])\s+/)
+    .map((x) =>
+      x
+        .replace(/^(hi|hello|hey)( there)?[,!.]?\s*/i, "")
+        .replace(/^also,?\s+/i, "")
+        .replace(
+          /,?\s*(and |so )?i (need|want|would like|'d like) to (file|make|open|start) a claim\.?$/i,
+          ".",
+        )
+        .trim(),
+    )
+    .filter((x) => /\w/.test(x) && !/^(thanks|thank you|cheers)\b/i.test(x))
+    .filter((x) => !/^i (need|want|would like|'d like) to (file|make|open|start) a claim/i.test(x));
+  const text = sentences.join(" ") || words.trim();
+  return `Reported by the policyholder: ${text.charAt(0).toLowerCase()}${text.slice(1)}`;
+}
+
+/** The loss date the customer implies: "yesterday" is the day before; otherwise today. */
+function lossDate(words: string, todayIso: string) {
+  if (!/yesterday|last night/i.test(words)) return todayIso;
+  const d = new Date(`${todayIso}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+}
+
 const lead: MockScript = (req) => {
   const m = req.messages;
   const brief = userText(m);
   const up = updates(m);
+  const ask = said(brief) ?? firstLine(brief);
+  const who = contact(brief) ?? named(ask);
   const handedTo = (agent: string) =>
     m.some(
       (x) =>
@@ -30,26 +114,155 @@ const lead: MockScript = (req) => {
         x.toolCalls?.some((c) => c.name === "handoff" && c.arguments.includes(`"to":"${agent}"`)),
     );
 
-  if (/CR-V|vehicle|VIN/i.test(brief)) {
-    const v = vehicleFrom(brief) ?? { year: 2024, make: "Honda", model: "CR-V", vin: vin(brief) ?? "" };
+  // A teammate's work didn't happen (a person rejected it, or it failed): stop, say what did and
+  // didn't happen, and leave the case open for a person. No notes or closing on a false premise.
+  const stopped = up.match(/^T-\d+ \((\w+)\) (failed|cancelled): (.*)$/m);
+  if (stopped) {
+    const [, agent, state, why] = stopped;
+    const name = agent!.charAt(0).toUpperCase() + agent!.slice(1);
+    const reason = why!
+      .split("{")[0]!
+      .replace(/\s*Don't retry it as is\.?/, "")
+      .trim();
+    const rejected = reason.match(/A person rejected this: (.*)$/)?.[1]?.replace(/\.$/, "");
+    const first = who?.first ?? "the customer";
+    return {
+      text: rejected
+        ? `${name}'s step was rejected ("${rejected}"), so I stopped the plan. Nothing went out to ${first}, and the case stays open for a person.`
+        : `${name}'s task ${state} (${reason}), so I stopped the plan. Nothing else went out to ${first}, and the case stays open for a person.`,
+    };
+  }
+
+  // "Did that go through?": answer from where the case's work stands, and tell the customer.
+  if (
+    who &&
+    /did (that|it|this|everything) go through|any (update|news)|what'?s the status|status (of|on)|heard back|is it done/i.test(
+      ask,
+    )
+  ) {
+    if (handedTo("comms")) return { text: `Sent ${who.first} a status update.` };
+    const work = (brief.split("Work on this case:")[1] ?? "").split("\n").filter((l) => /^- T-\d+/.test(l));
+    const open = work.filter((l) => / (queued|running|waiting)\b/.test(l.split(":")[0]!));
+    const requests = open.filter((l) => !/for dependency/.test(l.split(":")[0]!)).length;
+    const update = open.length
+      ? `${requests === 2 ? "both of your requests are" : requests > 2 ? "your requests are" : "your request is"} with our team for a final check. We'll let you know as soon as ${requests > 1 ? "they're" : "it's"} done.`
+      : "everything is done on our end. Let us know if anything looks off.";
+    const summary = open.length
+      ? `${who.first} asked for a status. Still open: ${open.map((l) => l.replace(/^- /, "").split(". ")[0]).join("; ")}.`
+      : `${who.first} asked for a status. Everything on this case is done.`;
+    const tell = who.phone
+      ? `Text ${who.name} at ${who.phone} this status update: "${update}"`
+      : who.email
+        ? `Email ${who.name} (${who.email}) this status update: "${update}"`
+        : null;
+    if (!tell) return { text: `${summary} There's no phone or email on file to reply to.` };
+    return {
+      text: summary,
+      toolCalls: [
+        { name: "handoff", args: { to: "comms", title: `Status update for ${who.last}`, brief: tell } },
+      ],
+    };
+  }
+
+  if (who && isClaim(ask)) {
     if (!handedTo("intake"))
       return {
-        text: "New request from Jordan Smith: adding a vehicle. Intake, please pull the policy first.",
+        text: `New claim from ${who.name}. Intake, please pull the policy first.`,
         toolCalls: [
           {
             name: "handoff",
             args: {
               to: "intake",
-              title: "Find Smith's policy",
-              brief: `Find Jordan Smith's policy and confirm the details in their email: ${v.year} ${v.make} ${v.model}, VIN ${v.vin}. Report the policy number.`,
+              title: `Find ${who.last}'s policy`,
+              brief: `Find ${who.name}'s policy${who.id ? ` (${who.id})` : ""} for a new claim. Report the policy number.`,
             },
           },
         ],
       };
     if (!handedTo("portal")) {
-      const pol = policyId(up) ?? "P-1001";
+      const pol = policyId(up);
+      if (!pol)
+        return { text: `Intake couldn't find a policy for ${who.name}, so a person needs to look at this.` };
+      const fileIt = {
+        name: "handoff",
+        args: {
+          to: "portal",
+          title: `File ${who.last}'s claim on ${pol}`,
+          brief: `File a claim on policy ${pol} for ${who.name}. What they told us: "${ask.replace(/\s+/g, " ").trim()}"`,
+        },
+      };
+      const tell = who.phone
+        ? `Text ${who.name} at ${who.phone} the claim number from Portal's result, and say an adjuster will be in touch.`
+        : who.email
+          ? `Email ${who.name} (${who.email}) the claim number from Portal's result, and say an adjuster will be in touch.`
+          : null;
+      if (!tell)
+        return {
+          text: `Policy ${pol}. Portal files the claim. There's no phone or email on file, so a person needs to give ${who.first} the claim number.`,
+          toolCalls: [fileIt],
+        };
       return {
-        text: `Policy ${pol}. Portal adds the car; Comms emails Jordan once Portal confirms.`,
+        text: `Policy ${pol}. Portal files the claim; Comms ${who.phone ? "texts" : "emails"} ${who.first} the claim number once it's filed.`,
+        toolCalls: [
+          fileIt,
+          {
+            name: "handoff",
+            args: {
+              to: "comms",
+              title: `Send ${who.last} the claim number`,
+              depends_on: ["portal"],
+              brief: tell,
+            },
+          },
+        ],
+      };
+    }
+    const claim = claimNo(up);
+    if (!called(m, "add_note"))
+      return {
+        toolCalls: [
+          {
+            name: "add_note",
+            args: {
+              customer_id: who.id ?? customerId(up),
+              text: `Claim ${claim ?? "(number pending)"} filed on ${policyId(up)} from the policyholder's ${/New email/.test(brief) ? "email" : "text"}. Claim number sent to the policyholder.`,
+            },
+          },
+        ],
+      };
+    if (!called(m, "update_case"))
+      return { toolCalls: [{ name: "update_case", args: { status: "closed" } }] };
+    return {
+      text: `Done: ${who.first}'s claim is filed on ${policyId(up)}${claim ? ` (${claim})` : ""} and they have the claim number.`,
+    };
+  }
+
+  const v = vehicleFrom(ask);
+  if (who && v && /\bVIN\b|vehicle|bought|add (it|the|a|my)|new car/i.test(ask)) {
+    if (!handedTo("intake"))
+      return {
+        text: `New request from ${who.name}: adding a vehicle. Intake, please pull the policy first.`,
+        toolCalls: [
+          {
+            name: "handoff",
+            args: {
+              to: "intake",
+              title: `Find ${who.last}'s policy`,
+              brief: `Find ${who.name}'s policy and confirm the details in their email: ${v.year} ${v.make} ${v.model}, VIN ${v.vin}. Report the policy number.`,
+            },
+          },
+        ],
+      };
+    if (!handedTo("portal")) {
+      const pol = policyId(up);
+      if (!pol)
+        return { text: `Intake couldn't find a policy for ${who.name}, so a person needs to look at this.` };
+      if (!who.email)
+        return {
+          text: `Policy ${pol}, but there's no email on file for ${who.name}, so a person needs to reply.`,
+        };
+      return {
+        text: `Policy ${pol}. Portal adds the car; Comms emails ${who.first} once Portal confirms.`,
         toolCalls: [
           {
             name: "handoff",
@@ -63,14 +276,15 @@ const lead: MockScript = (req) => {
             name: "handoff",
             args: {
               to: "comms",
-              title: "Email Smith the confirmation",
+              title: `Email ${who.last} the confirmation`,
               depends_on: ["portal"],
-              brief: `Email Jordan Smith (jordan.smith@example.com) that the ${v.year} ${v.make} ${v.model} is on policy ${pol}, with the confirmation number and the premium change from Portal's result.`,
+              brief: `Email ${who.name} (${who.email}) that the ${v.year} ${v.make} ${v.model} is on policy ${pol}, with the confirmation number and the premium change from Portal's result.`,
             },
           },
         ],
       };
     }
+    const pol = policyId(up);
     if (!called(m, "add_note")) {
       const conf = confirmation(up) ?? "the confirmation number";
       const change = Number(up.match(/premium_change":(\d+)/)?.[1] ?? up.match(/premium \+\$(\d+)/)?.[1]);
@@ -79,8 +293,8 @@ const lead: MockScript = (req) => {
           {
             name: "add_note",
             args: {
-              customer_id: customerId(brief) ?? "CU-1001",
-              text: `Added ${v.year} ${v.make} ${v.model} (VIN ${v.vin}) to ${policyId(brief + up) ?? "P-1001"}. Confirmation ${conf}${change ? `, premium +$${change}/yr` : ""}. Confirmation emailed to the policyholder.`,
+              customer_id: who.id ?? customerId(up),
+              text: `Added ${v.year} ${v.make} ${v.model} (VIN ${v.vin}) to ${pol}. Confirmation ${conf}${change ? `, premium +$${change}/yr` : ""}. Confirmation emailed to the policyholder.`,
             },
           },
         ],
@@ -89,14 +303,8 @@ const lead: MockScript = (req) => {
     if (!called(m, "update_case"))
       return { toolCalls: [{ name: "update_case", args: { status: "closed" } }] };
     return {
-      text: `Done: the CR-V is on ${policyId(brief + up) ?? "P-1001"} (${confirmation(up) ?? "confirmed"}) and Jordan has the confirmation email.`,
+      text: `Done: the ${v.model} is on ${pol} (${confirmation(up) ?? "confirmed"}) and ${who.first} has the confirmation email.`,
     };
-  }
-
-  if (/claim|accident|fender/i.test(brief)) {
-    if (!handedTo("portal"))
-      return { toolCalls: [{ name: "handoff", args: { to: "portal", title: "File the claim", brief } }] };
-    return { text: `Claim filed${claimNo(up) ? `: ${claimNo(up)}` : ""}.` };
   }
 
   if (!handedTo("intake"))
@@ -104,14 +312,7 @@ const lead: MockScript = (req) => {
       toolCalls: [
         {
           name: "handoff",
-          args: {
-            to: "intake",
-            title: brief
-              .split("\n")[0]!
-              .replace(/^Task T-\d+: /, "")
-              .slice(0, 60),
-            brief: brief.split("\n")[0]!.replace(/^Task T-\d+: /, ""),
-          },
+          args: { to: "intake", title: firstLine(brief).slice(0, 60), brief: firstLine(brief) },
         },
       ],
     };
@@ -154,15 +355,13 @@ const intake: MockScript = (req) => {
         : `Renewing next month: ${found}`,
     };
   }
-  const name =
-    brief.match(/(?:for|find|about|on)\s+([A-Z][a-z]+ [A-Z][a-z]+)/)?.[1] ??
-    brief.match(/([A-Z][a-z]+ [A-Z][a-z]+)'s/)?.[1] ??
-    policyId(brief) ??
-    "Smith";
-  if (!called(m, "search_customers"))
-    return { toolCalls: [{ name: "search_customers", args: { query: name } }] };
+  const line = firstLine(brief);
+  // The CRM searches names, emails, phones and policy numbers (not customer IDs).
+  const query = named(line)?.name ?? contact(brief)?.name ?? policyId(line);
+  if (!query) return { text: "I couldn't tell which customer this is about. Who should I look up?" };
+  if (!called(m, "search_customers")) return { toolCalls: [{ name: "search_customers", args: { query } }] };
   const cust = customerId(lastResult(m, "search_customers") ?? "");
-  if (!cust) return { text: `I couldn't find ${name} in the CRM.` };
+  if (!cust) return { text: `I couldn't find ${query} in the CRM.` };
   if (!called(m, "get_customer"))
     return { toolCalls: [{ name: "get_customer", args: { customer_id: cust } }] };
   if (!called(m, "search_documents"))
@@ -172,32 +371,57 @@ const intake: MockScript = (req) => {
       ],
     };
   const rec = lastResult(m, "get_customer") ?? "";
-  const pol = policyId(rec) ?? "";
-  const v = vehicleFrom(brief);
-  return {
-    text: `${rec.split(" · ")[0]}, policy ${pol}. ${v ? `The email asks to add a ${v.year} ${v.make} ${v.model}, VIN ${v.vin}; the VIN is 17 characters and valid.` : "Declarations page found."}`,
-  };
+  const who = rec.split(" · ")[0];
+  const pol = policyId(rec);
+  if (!pol) return { text: `${who} has no policy on file.` };
+  const v = vehicleFrom(line);
+  if (v)
+    return {
+      text: `${who}, policy ${pol}. The email asks to add a ${v.year} ${v.make} ${v.model}, VIN ${v.vin}; the VIN is 17 characters and valid.`,
+    };
+  // A question about the policy: read its declarations page and say what's on it.
+  const decl = (lastResult(m, "search_documents") ?? "").match(
+    new RegExp(`^(D-\\d+): Declarations page, ${pol}`, "m"),
+  )?.[1];
+  if (decl && !called(m, "get_document"))
+    return { toolCalls: [{ name: "get_document", args: { document_id: decl } }] };
+  const page = lastResult(m, "get_document")?.split("\n\n")[1];
+  const facts = page
+    ?.split(/(?<=\.)\s+/)
+    .filter((x) => !/^(Policy P-|Named insured)/.test(x))
+    .join(" ");
+  return { text: `${who}, policy ${pol}. ${facts ?? "No declarations page on file."}` };
 };
 
 const portal: MockScript = (req) => {
   const m = req.messages;
   const brief = userText(m);
-  const pol = policyId(brief) ?? "P-1001";
-  if (/claim|accident|fender|loss/i.test(brief)) {
+  const line = firstLine(brief);
+  const pol = policyId(line) ?? policyId(brief);
+  if (!pol) return { text: "I need a policy number to work in the carrier portal." };
+  if (/claim|loss/i.test(line)) {
     if (!called(m, "portal_open_record"))
-      return { toolCalls: [{ name: "portal_open_record", args: { policy_id: pol } }] };
+      return {
+        text: `Opening ${pol} to file the claim.`,
+        toolCalls: [{ name: "portal_open_record", args: { policy_id: pol } }],
+      };
     const filed = lastResult(m, "portal_file_claim");
     if (!filed) {
-      const amount = Number(brief.match(/\$(\d[\d,]*)/)?.[1]?.replace(/,/g, "") ?? 450);
+      // The customer's words if Lead passed them on; otherwise whatever follows "for <name>:".
+      const words = line.match(/told us: "([\s\S]*?)"/)?.[1] ?? line.match(/:\s*(.+)$/)?.[1] ?? line;
+      const amount = Number(words.match(/\$(\d[\d,]*)/)?.[1]?.replace(/,/g, ""));
       return {
+        text: amount
+          ? `Claim form ready, with the $${amount} estimate they gave.`
+          : "Claim form ready. They didn't give a damage estimate, so I've left it blank for the adjuster.",
         toolCalls: [
           {
             name: "portal_file_claim",
             args: {
               policy_id: pol,
-              loss_date: today(m),
-              description: "Low-speed collision in a parking lot; rear bumper damage, no injuries.",
-              estimated_amount: amount,
+              loss_date: lossDate(words, today(m)),
+              description: lossDescription(words),
+              ...(amount > 0 ? { estimated_amount: amount } : {}),
             },
           },
         ],
@@ -206,8 +430,9 @@ const portal: MockScript = (req) => {
     if (/^(rejected|error)/.test(filed)) return { text: `The claim wasn't filed: ${filed}` };
     return { text: `Claim filed on ${pol}. Claim number ${claimNo(filed)}.` };
   }
-  const v = vehicleFrom(brief) ?? { year: 2024, make: "Honda", model: "CR-V", vin: vin(brief) ?? "" };
-  const eff = brief.match(/effective (\d{4}-\d{2}-\d{2})/)?.[1] ?? today(m);
+  const v = vehicleFrom(line);
+  if (!v?.vin) return { text: "I need the vehicle's year, make, model and VIN to add it." };
+  const eff = line.match(/effective (\d{4}-\d{2}-\d{2})/)?.[1] ?? today(m);
   if (!called(m, "portal_open_record"))
     return {
       text: `Opening ${pol} in the carrier portal.`,
@@ -244,7 +469,8 @@ const portal: MockScript = (req) => {
 const comms: MockScript = (req) => {
   const m = req.messages;
   const brief = userText(m);
-  if (/draft/i.test(brief) && /renew/i.test(brief)) {
+  const line = firstLine(brief);
+  if (/draft/i.test(line) && /renew/i.test(line)) {
     if (!called(m, "draft_email"))
       return {
         toolCalls: [
@@ -268,47 +494,70 @@ const comms: MockScript = (req) => {
       };
     return { text: "Two renewal reminders drafted for review: Priya Patel and Diego Alvarez." };
   }
-  if (/text|sms/i.test(brief)) {
-    const phone = brief.match(/\+1\d{10}/)?.[0] ?? "+15555550102";
+  const who = contact(brief) ?? named(line);
+  const first = who?.first ?? "there";
+  const claim = claimNo(brief);
+  const pol = policyId(line) ?? policyId(brief);
+  const status = line.match(/status update: "([\s\S]*?)"/)?.[1];
+
+  if (/^(text|sms)\b/i.test(line)) {
+    const phone = line.match(/\+\d{6,15}/)?.[0] ?? who?.phone;
+    if (!phone) return { text: "There's no phone number to text." };
     const res = lastResult(m, "send_sms");
     if (!res)
       return {
+        text: "Drafted the text.",
         toolCalls: [
           {
             name: "send_sms",
             args: {
               to: phone,
-              body: `Hi Sam, your claim is filed. Claim number ${claimNo(brief) ?? "pending"}. We'll be in touch about next steps.`,
+              body: status
+                ? `Hi ${first}, ${status}`
+                : claim
+                  ? `Hi ${first}, your claim is filed${pol ? ` on policy ${pol}` : ""}. Claim number ${claim}. An adjuster will be in touch about next steps.`
+                  : `Hi ${first}, this is the agency following up on your request. We'll be in touch shortly.`,
             },
           },
         ],
       };
-    return { text: /^(rejected|error|blocked)/.test(res) ? `Not sent: ${res}` : "Texted the claim number." };
+    return { text: /^(rejected|error|blocked)/.test(res) ? `Not sent: ${res}` : `Texted ${first}.` };
   }
+
+  const to = line.match(/\(([^()\s]+@[^()\s]+)\)/)?.[1] ?? who?.email;
+  if (!to) return { text: "There's no email address to write to." };
   const res = lastResult(m, "send_email");
   if (!res) {
-    const conf = confirmation(brief) ?? "pending";
+    const v = vehicleFrom(line);
+    const conf = confirmation(brief);
     const change = Number(brief.match(/premium_change":(\d+)/)?.[1] ?? money(brief));
+    const email = status
+      ? { subject: "An update on your request", body: `Hi ${first},\n\n${status}\n\nBest,\nThe agency` }
+      : claim
+        ? {
+            subject: `Your claim ${claim} is filed`,
+            body: `Hi ${first},\n\nYour claim is filed${pol ? ` on policy ${pol}` : ""}. Your claim number is ${claim}. An adjuster will be in touch about next steps.\n\nBest,\nThe agency`,
+          }
+        : v
+          ? {
+              subject: `Your ${v.year} ${v.model} is on policy ${pol}`,
+              body: `Hi ${first},\n\nYour ${v.year} ${v.make} ${v.model} is now on policy ${pol}${conf ? ` (confirmation ${conf})` : ""}.${change ? ` Your premium changes by +$${change} a year.` : ""}\n\nBest,\nThe agency`,
+            }
+          : {
+              subject: "An update from the agency",
+              body: `Hi ${first},\n\n${line}\n\nBest,\nThe agency`,
+            };
     return {
-      text: "Drafted the confirmation email.",
-      toolCalls: [
-        {
-          name: "send_email",
-          args: {
-            to: "jordan.smith@example.com",
-            subject: "Your 2024 CR-V is on policy P-1001",
-            body: `Hi Jordan,\n\nYour 2024 Honda CR-V is now on policy P-1001 (confirmation ${conf}). Your premium changes by +$${change} a year.\n\nBest,\nThe agency`,
-          },
-        },
-      ],
+      text: `Drafted the ${claim ? "claim" : "confirmation"} email.`,
+      toolCalls: [{ name: "send_email", args: { to, ...email } }],
     };
   }
-  return { text: /^(rejected|error)/.test(res) ? `Not sent: ${res}` : "Sent Jordan the confirmation email." };
+  return { text: /^(rejected|error)/.test(res) ? `Not sent: ${res}` : `Sent ${first} the email.` };
 };
 
 const phone: MockScript = (req) => {
   const brief = userText(req.messages);
-  return { text: `Noted: ${brief.split("\n")[0]}` };
+  return { text: `Noted: ${firstLine(brief)}` };
 };
 
 export const insuranceScripts: Record<string, MockScript> = {

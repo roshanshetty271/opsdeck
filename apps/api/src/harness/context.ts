@@ -2,6 +2,7 @@ import type { Task, ToolResult } from "@opsdeck/shared";
 import { eq, inArray } from "drizzle-orm";
 import type { Core } from "../core";
 import { type agents, cases, memories, tasks } from "../db/schema";
+import { localDate } from "../lib/text";
 import type { ChatMsg, ToolSchema } from "./model/types";
 
 export type AgentRow = typeof agents.$inferSelect;
@@ -68,6 +69,21 @@ export async function taskBrief(core: Core, task: Task) {
       );
       const mem = await core.db.select().from(memories).where(eq(memories.customerId, ct.customerId));
       if (mem.length) lines.push(`Remembered: ${mem.map((m) => m.fact).join(" ")}`);
+      // The case owner coordinates, so it sees where its teammates' work stands (to answer
+      // "did that go through?"). Specialists don't: another task's numbers would only confuse them.
+      if (task.agentId === k.ownerAgentId) {
+        const work = (await core.db.select().from(tasks).where(eq(tasks.caseId, k.id)))
+          .filter((t) => t.agentId !== task.agentId)
+          .sort((a, b) => Number(a.id.slice(2)) - Number(b.id.slice(2)))
+          .slice(-8);
+        if (work.length) {
+          lines.push("Work on this case:");
+          for (const t of work)
+            lines.push(
+              `- ${t.id} (${t.agentId}) ${t.state}${t.waitReason ? ` for ${t.waitReason}` : ""}: ${t.title}${t.outcome ? `. ${t.outcome.slice(0, 160)}` : ""}`,
+            );
+        }
+      }
     }
   }
   if (task.dependsOn.length) {
@@ -78,7 +94,7 @@ export async function taskBrief(core: Core, task: Task) {
         `- ${d.id} (${d.agentId}): ${d.outcome ?? ""} ${d.result ? JSON.stringify(d.result) : ""}`.trim(),
       );
   }
-  lines.push(`Today is ${new Date(core.clock.now()).toISOString().slice(0, 10)}.`);
+  lines.push(`Today is ${localDate(core.clock.now())}.`);
   return lines.join("\n");
 }
 

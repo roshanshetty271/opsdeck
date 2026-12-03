@@ -6,7 +6,7 @@ export interface Submission {
   policyId: string;
   summary: string;
   notes: string;
-  amount: number;
+  amount: number | null; // null: a claim filed before anyone estimated the damage
   at: string;
 }
 
@@ -75,7 +75,7 @@ export class PortalStore {
     policyId: string,
     lossDate: string,
     description: string,
-    amount: number,
+    amount: number | null,
     notes: string,
   ): Submission {
     const s: Submission = {

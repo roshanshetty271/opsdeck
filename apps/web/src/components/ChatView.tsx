@@ -1,5 +1,6 @@
 import type { Message } from "@opsdeck/shared";
 import {
+  ArrowDown,
   ArrowUp,
   AtSign,
   CalendarClock,
@@ -17,6 +18,7 @@ import { api } from "../lib/api";
 import { cx, duration, since, time } from "../lib/format";
 import { useStore } from "../lib/store";
 import { AgentAvatar, StatusPill, UserAvatar } from "./Avatar";
+import { TaskStateChip } from "./Cards";
 import { MessageList } from "./Messages";
 
 function Composer({
@@ -41,10 +43,17 @@ function Composer({
       .map((m) => agents[m.id])
       .filter((a) => !!a) ?? [];
   const query = text.match(/@(\w*)$/)?.[1];
+  const [dismissed, setDismissed] = useState<string | null>(null); // Escape hides the picker for this "@query"
+  const [active, setActive] = useState(0);
   const suggestions =
-    query !== undefined && chat?.kind === "group"
+    query !== undefined && chat?.kind === "group" && dismissed !== text
       ? memberAgents.filter((a) => a.name.toLowerCase().startsWith(query.toLowerCase()))
       : [];
+  const pick = (name: string) => {
+    setText(text.replace(/@\w*$/, `@${name} `));
+    setActive(0);
+    ref.current?.focus();
+  };
   const direct = chat?.kind === "direct";
 
   useEffect(() => {
@@ -103,16 +112,22 @@ function Composer({
           </div>
         )}
         {suggestions.length > 0 && (
-          <div className="pop-in mb-2 inline-flex gap-1 rounded-xl bg-panel p-1 shadow-raised ring-1 ring-line">
-            {suggestions.map((a) => (
+          <div
+            role="listbox"
+            aria-label="Agents to mention"
+            className="pop-in mb-2 inline-flex gap-1 rounded-xl bg-panel p-1 shadow-raised ring-1 ring-line"
+          >
+            {suggestions.map((a, i) => (
               <button
                 key={a.id}
                 type="button"
-                onClick={() => {
-                  setText(text.replace(/@\w*$/, `@${a.name} `));
-                  ref.current?.focus();
-                }}
-                className="flex items-center gap-2 rounded-lg px-2 py-1 text-[13px] hover:bg-sunken"
+                role="option"
+                aria-selected={i === Math.min(active, suggestions.length - 1)}
+                onClick={() => pick(a.name)}
+                className={cx(
+                  "flex items-center gap-2 rounded-lg px-2 py-1 text-[13px] hover:bg-sunken",
+                  i === Math.min(active, suggestions.length - 1) && "bg-sunken ring-1 ring-line ring-inset",
+                )}
               >
                 <AgentAvatar id={a.id} size={20} showStatus={false} />
                 <span className="font-medium">{a.name}</span>
@@ -152,8 +167,37 @@ function Composer({
               ref={ref}
               rows={1}
               value={text}
-              onChange={(e) => setText(e.target.value)}
+              onChange={(e) => {
+                setText(e.target.value);
+                setActive(0);
+              }}
               onKeyDown={(e) => {
+                if (e.nativeEvent.isComposing) return;
+                // While the mention picker is open, the keys drive it: Enter or Tab picks, arrows move.
+                if (suggestions.length) {
+                  const n = suggestions.length;
+                  if (e.key === "Enter" || e.key === "Tab") {
+                    e.preventDefault();
+                    pick(suggestions[Math.min(active, n - 1)]!.name);
+                    return;
+                  }
+                  if (
+                    e.key === "ArrowRight" ||
+                    e.key === "ArrowDown" ||
+                    e.key === "ArrowLeft" ||
+                    e.key === "ArrowUp"
+                  ) {
+                    e.preventDefault();
+                    const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : -1;
+                    setActive((Math.min(active, n - 1) + step + n) % n);
+                    return;
+                  }
+                  if (e.key === "Escape") {
+                    e.preventDefault();
+                    setDismissed(text);
+                    return;
+                  }
+                }
                 if (e.key === "Enter" && !e.shiftKey) {
                   e.preventDefault();
                   void send();
@@ -224,8 +268,9 @@ function AgentScreen({ agentIds, onClose }: { agentIds: string[]; onClose: () =>
   const sc = id ? screens[id] : undefined;
   if (!id || !sc) return null;
   const st = status[id];
-  const live = st?.status === "working" || st?.status === "on_call";
-  const task = st?.taskId ? tasks[st.taskId] : undefined;
+  // The task this screen came from, which may not be what the agent is doing now.
+  const task = sc.taskId ? tasks[sc.taskId] : undefined;
+  const live = (st?.status === "working" || st?.status === "on_call") && st.taskId === sc.taskId;
   return (
     <aside className="slide-in flex h-full w-[460px] shrink-0 flex-col overflow-hidden rounded-2xl bg-panel shadow-panel">
       <div className="flex items-center gap-2.5 px-4 pt-3.5 pb-3">
@@ -317,7 +362,7 @@ function AgentScreen({ agentIds, onClose }: { agentIds: string[]; onClose: () =>
               {task.id}
             </span>
             <span className="min-w-0 flex-1 truncate text-ink-soft">{task.title}</span>
-            <StatusPill id={id} />
+            <TaskStateChip task={task} />
           </div>
         )}
       </div>
@@ -351,21 +396,32 @@ export function ChatView() {
     () => chat?.members.filter((m) => m.kind === "agent").map((m) => m.id) ?? [],
     [chat],
   );
-  const lastScreen = agentIds
+  // A case chat shows only screens from its own tasks; an agent's own chat shows all of its work.
+  const tasks = useStore((s) => s.tasks);
+  const screenAgents = agentIds.filter((id) => {
+    const sc = screens[id];
+    if (!sc) return false;
+    if (chat?.kind === "direct") return true;
+    return !!sc.taskId && tasks[sc.taskId]?.chatId === chatId;
+  });
+  const lastScreen = screenAgents
     .map((id) => screens[id]?.at ?? "")
     .sort()
     .at(-1);
 
   // Stay pinned to the newest message as content grows (images included), unless the reader scrolled up.
   const pinned = useRef(true);
+  const [behind, setBehind] = useState(false); // new messages arrived below while scrolled up
   // biome-ignore lint/correctness/useExhaustiveDependencies: re-attach when the chat changes or its first messages arrive
   useEffect(() => {
     const el = scroller.current;
     if (!el) return;
     pinned.current = true;
+    setBehind(false);
     el.scrollTop = el.scrollHeight;
     const onScroll = () => {
       pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+      if (pinned.current) setBehind(false);
     };
     const ro = new ResizeObserver(() => {
       if (pinned.current) el.scrollTop = el.scrollHeight;
@@ -377,11 +433,17 @@ export function ChatView() {
       el.removeEventListener("scroll", onScroll);
     };
   }, [chatId, count > 0]);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: scroll when messages or streamed text change
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    if (pinned.current) el.scrollTop = el.scrollHeight;
+    else if (count > 0) setBehind(true);
+  }, [count]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: follow streamed text only while pinned
   useEffect(() => {
     const el = scroller.current;
     if (el && pinned.current) el.scrollTop = el.scrollHeight;
-  }, [count, typing]);
+  }, [typing]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: clear the reply when switching chats
   useEffect(() => {
     setReplyTo(null);
@@ -393,7 +455,7 @@ export function ChatView() {
   if (!chat) return <div className="flex-1 rounded-2xl bg-panel shadow-panel" />;
   const direct = chat.kind === "direct";
   const agent = direct ? agents[agentIds[0]!] : undefined;
-  const hasScreen = agentIds.some((id) => screens[id]);
+  const hasScreen = screenAgents.length > 0;
   const showScreen = !hideScreen && hasScreen;
   const open = kase && kase.status !== "closed";
   const dueIn = kase?.deadline ? Date.parse(kase.deadline) - Date.now() : null;
@@ -513,11 +575,45 @@ export function ChatView() {
                 </p>
               </div>
             )}
+            {loaded && count === 0 && !direct && (
+              <div className="mx-auto mt-24 max-w-sm px-6 text-center">
+                <div className="inline-flex -space-x-2">
+                  {agentIds.map((id) => (
+                    <span key={id} className="rounded-[15px] ring-[3px] ring-white">
+                      <AgentAvatar id={id} size={44} showStatus={false} />
+                    </span>
+                  ))}
+                </div>
+                <div className="mt-3 font-semibold text-[15px]">
+                  {new Intl.ListFormat("en", { type: "conjunction" }).format(
+                    agentIds.map((id) => agents[id]?.name ?? id),
+                  )}{" "}
+                  {agentIds.length > 1 ? "are" : "is"} here
+                </div>
+                <p className="mt-1 text-[13px] text-muted leading-relaxed">
+                  Type @ and a name to give one of them work. Anything risky still waits for approval.
+                </p>
+              </div>
+            )}
           </div>
         </div>
+        {behind && (
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => {
+                const el = scroller.current;
+                el?.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+              }}
+              className="pop-in -translate-x-1/2 absolute bottom-2 left-1/2 z-10 flex h-8 items-center gap-1.5 rounded-full bg-ink px-3.5 font-medium text-[12.5px] text-white shadow-raised hover:bg-ink-soft"
+            >
+              New messages <ArrowDown size={14} />
+            </button>
+          </div>
+        )}
         <Composer chatId={chatId} replyTo={replyTo} clearReply={() => setReplyTo(null)} />
       </section>
-      {showScreen && <AgentScreen agentIds={agentIds} onClose={() => setHideScreen(true)} />}
+      {showScreen && <AgentScreen agentIds={screenAgents} onClose={() => setHideScreen(true)} />}
     </div>
   );
 }

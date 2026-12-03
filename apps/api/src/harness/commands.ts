@@ -1,6 +1,7 @@
 import { and, eq, inArray } from "drizzle-orm";
 import type { Core } from "../core";
 import { agents, tasks } from "../db/schema";
+import { clip } from "../lib/text";
 import type { Router } from "./router";
 
 /**
@@ -67,7 +68,7 @@ export class Commands {
       agentId: target,
       chatId,
       caseId: kase?.id ?? null,
-      title: input.text.slice(0, 60),
+      title: clip(input.text.replace(/^(@\w+[\s,]*)+/, "") || input.text, 60),
       brief: input.text,
       requestedBy: { kind: "user", id: user.id },
       priority: 1,
@@ -124,7 +125,7 @@ export class Commands {
         const t = await core.scheduler.createTask({
           agentId,
           chatId,
-          title: cmd.brief.slice(0, 60),
+          title: clip(cmd.brief, 60),
           brief: cmd.brief,
           requestedBy: { kind: "user", id: user.id },
           priority: 5,
