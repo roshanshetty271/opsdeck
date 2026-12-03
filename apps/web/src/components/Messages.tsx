@@ -206,6 +206,19 @@ function Part({ p }: { p: MessagePart }) {
       );
     case "delivery": {
       const email = p.channel === "email";
+      // Phone's words on a live call: spoken, not sent, so no delivery receipt.
+      if (p.channel === "call")
+        return (
+          <div className="mt-0.5 flex max-w-xl items-start gap-2">
+            <span className="mt-1 grid h-5 w-5 shrink-0 place-items-center rounded-md bg-orange-50 text-orange-600 ring-1 ring-orange-200/70">
+              <Phone size={11} />
+            </span>
+            <div className="rounded-2xl rounded-tl-md bg-orange-50/60 px-3 py-1.5 text-[13px] ring-1 ring-orange-200/50 ring-inset">
+              <span className="mr-1.5 text-[11px] text-orange-700/80">Said on the call</span>
+              {p.body}
+            </div>
+          </div>
+        );
       return (
         <div className="mt-1 max-w-xl overflow-hidden rounded-xl bg-white shadow-card ring-1 ring-line">
           <div className="flex items-center gap-2 border-line border-b bg-sunken px-3.5 py-2 text-[12px]">

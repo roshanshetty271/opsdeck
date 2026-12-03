@@ -21,6 +21,7 @@ import { openProfile } from "./Agents";
 import { AgentAvatar, StatusPill, UserAvatar } from "./Avatar";
 import { TaskStateChip } from "./Cards";
 import { MessageList } from "./Messages";
+import { MicButton, useSpokenReplies } from "./Voice";
 
 function Composer({
   chatId,
@@ -226,6 +227,15 @@ function Composer({
                 <AtSign size={16} />
               </button>
             )}
+            {direct && (
+              <MicButton
+                chatId={chatId}
+                onText={(w) => {
+                  setText((t) => (t.trim() ? `${t.trimEnd()} ${w}` : w));
+                  ref.current?.focus();
+                }}
+              />
+            )}
             <button
               type="button"
               onClick={() => void send()}
@@ -279,7 +289,8 @@ function AgentScreen({ agentIds, onClose }: { agentIds: string[]; onClose: () =>
         <div className="min-w-0 leading-tight">
           <div className="font-semibold text-[13.5px]">{agents[id]?.name}'s screen</div>
           <div className="text-[11.5px] text-muted">
-            {sc.screen.kind === "browser" ? "Its own browser" : "Live call"} · updated {since(sc.at)}
+            {sc.screen.kind === "browser" ? "Its own browser" : live ? "Live call" : "Call ended"} · updated{" "}
+            {since(sc.at)}
           </div>
         </div>
         {live && (
@@ -346,7 +357,9 @@ function AgentScreen({ agentIds, onClose }: { agentIds: string[]; onClose: () =>
               <span className="grid h-8 w-8 place-items-center rounded-full bg-orange-500 text-white">
                 <Phone size={15} />
               </span>
-              <span className="font-medium text-[13px]">Call in progress</span>
+              <span className="font-medium text-[13px]">
+                {live ? "Call in progress" : "Call ended"} · {sc.screen.party}
+              </span>
             </div>
             {sc.screen.transcript.map((l, i) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: transcript lines are append-only
@@ -389,6 +402,8 @@ export function ChatView() {
   const screens = useStore((s) => s.screens);
   const count = useStore((s) => s.messages[chatId]?.length ?? 0);
   const loaded = useStore((s) => !!s.messages[chatId]);
+  const list = useStore((s) => s.messages[chatId]);
+  useSpokenReplies(chatId, list);
   const typing = useStore((s) => s.typing[chatId]?.text.length ?? 0);
   const [replyTo, setReplyTo] = useState<Message | null>(null);
   const [hideScreen, setHideScreen] = useState(false);
